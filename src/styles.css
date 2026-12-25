@@ -1,0 +1,55 @@
+/* Tailwind source. `npm start` builds this into public/tailwind.css. */
+@import 'tailwindcss' source(none);
+@source '../public/*.html';
+@source '../public/*.js';
+
+/* MACHAi brand colors: use as bg-brand, text-navy, border-line and so on. */
+@theme {
+  --color-brand: #2446f5;
+  --color-brand-dark: #1a35c4;
+  --color-brand-light: #8fa2ff;
+  --color-navy: #10142b;
+  --color-muted: #596078;
+  --color-line: #dadeeb;
+  --color-surface: #f5f6fc;
+}
+
+@layer base {
+  :focus-visible { @apply outline-3 outline-offset-1 outline-brand; }
+}
+
+/* Shared by many elements; everything else is styled with utilities in the page. */
+@layer components {
+  .card { @apply rounded-lg border border-line bg-white p-4; }
+  .field { @apply w-full rounded-md border border-slate-400 bg-white px-2.5 py-1.5 text-navy disabled:bg-slate-100 disabled:text-slate-500; }
+  .btn { @apply cursor-pointer rounded-md border border-slate-400 bg-white px-2.5 py-1.5 hover:border-brand hover:text-brand; }
+  .btn-primary { @apply cursor-pointer rounded-md border border-brand bg-brand px-2.5 py-1.5 font-semibold text-white hover:border-brand-dark hover:bg-brand-dark; }
+  .link { @apply text-brand underline hover:text-brand-dark; }
+  .alert { @apply rounded-md bg-red-100 px-3.5 py-2.5 text-red-900; }
+}
+
+/* Bible verse banner: one color pair per weekday (0 is Sunday), all dark enough for white text. */
+.verse {
+  --from: #1a35c4; --to: #6d28d9;
+  @apply relative overflow-hidden rounded-lg px-4 py-3 pr-16 text-white sm:pr-24;
+  background: linear-gradient(120deg, var(--from), var(--to), var(--from)) 0 0 / 200% 100%;
+}
+.verse[data-weekday="0"] { --from: #9a3412; --to: #be123c; }
+.verse[data-weekday="2"] { --from: #0f766e; --to: #1d4ed8; }
+.verse[data-weekday="3"] { --from: #7e22ce; --to: #be185d; }
+.verse[data-weekday="4"] { --from: #166534; --to: #0f766e; }
+.verse[data-weekday="5"] { --from: #b91c1c; --to: #7e22ce; }
+.verse[data-weekday="6"] { --from: #0369a1; --to: #4338ca; }
+.verse-sun { @apply absolute -top-4 -right-5 size-20 text-amber-300 sm:-top-3 sm:-right-3 sm:size-24; }
+.verse-rays { transform-origin: 50px 50px; }
+.verse-word { display: inline-block; }
+
+/* People who ask their device for less motion get the same banner, standing still. */
+@media (prefers-reduced-motion: no-preference) {
+  .verse { animation: verse-drift 16s ease-in-out infinite alternate; }
+  .verse-rays { animation: verse-turn 40s linear infinite; }
+  .verse-word { animation: verse-rise 500ms ease-out backwards; }
+}
+@keyframes verse-drift { to { background-position: 100% 0; } }
+@keyframes verse-turn { to { transform: rotate(360deg); } }
+@keyframes verse-rise { from { opacity: 0; transform: translateY(0.5em); } }
