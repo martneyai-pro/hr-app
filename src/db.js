@@ -70,6 +70,64 @@ export function openDb(path) {
       decided_by TEXT
     );
     CREATE UNIQUE INDEX IF NOT EXISTS one_pending_request ON detail_requests(employee_id) WHERE status = 'pending';
+    -- Work schedules, each used from its date until the next one. days holds weekday digits, 0 is Sunday.
+    CREATE TABLE IF NOT EXISTS schedules (
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      from_date TEXT NOT NULL,
+      start_time TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      break_minutes INTEGER NOT NULL,
+      days TEXT NOT NULL,
+      PRIMARY KEY (employee_id, from_date)
+    );
+    CREATE TABLE IF NOT EXISTS leave_requests (
+      id INTEGER PRIMARY KEY,
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      from_date TEXT NOT NULL,
+      to_date TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined','cancelled')),
+      decision TEXT NOT NULL DEFAULT '', -- why it was declined
+      created_at TEXT NOT NULL,
+      decided_at TEXT,
+      decided_by TEXT,
+      CHECK (from_date <= to_date)
+    );
+    CREATE INDEX IF NOT EXISTS leave_requests_employee ON leave_requests(employee_id, from_date);
+    -- Days marked as leave by an approved request, with the attendance they replaced (null when none).
+    CREATE TABLE IF NOT EXISTS leave_days (
+      request_id INTEGER NOT NULL REFERENCES leave_requests(id) ON DELETE CASCADE,
+      date TEXT NOT NULL,
+      old_status TEXT,
+      old_note TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (request_id, date)
+    );
+    -- Payroll amounts are whole cents.
+    CREATE TABLE IF NOT EXISTS salaries (
+      employee_id INTEGER PRIMARY KEY REFERENCES employees(id),
+      amount INTEGER NOT NULL CHECK (amount >= 0)
+    );
+    CREATE TABLE IF NOT EXISTS payslips (
+      id INTEGER PRIMARY KEY,
+      employee_id INTEGER NOT NULL REFERENCES employees(id),
+      month TEXT NOT NULL,
+      base INTEGER NOT NULL CHECK (base >= 0),
+      UNIQUE (employee_id, month)
+    );
+    CREATE TABLE IF NOT EXISTS payslip_items (
+      id INTEGER PRIMARY KEY,
+      payslip_id INTEGER NOT NULL REFERENCES payslips(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('addition','deduction')),
+      label TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      tardiness INTEGER NOT NULL DEFAULT 0 -- 1 when calculated from late check-ins
+    );
+    CREATE INDEX IF NOT EXISTS payslip_items_payslip ON payslip_items(payslip_id);
   `);
+  // Databases made before tardiness deductions lack this column.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('payslip_items') WHERE name = 'tardiness'").get()) {
+    db.exec('ALTER TABLE payslip_items ADD COLUMN tardiness INTEGER NOT NULL DEFAULT 0');
+  }
   return db;
 }

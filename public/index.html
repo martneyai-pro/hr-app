@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="tailwind.css">
 </head>
 <body class="bg-surface text-navy">
-<header class="bg-navy text-white">
+<header class="bg-navy text-white print:hidden">
   <div class="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-3 px-4 py-3.5">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <img src="logo.svg" alt="MACHAi" width="176" height="36" class="-ml-1 h-9 w-auto">
@@ -23,10 +23,12 @@
   </div>
 </header>
 <main class="mx-auto max-w-[1100px] space-y-4 p-4">
-  <nav id="nav" aria-label="Pages" class="flex flex-wrap gap-2 *:rounded-md *:px-3 *:py-1.5 *:font-semibold *:not-aria-[current=page]:hover:text-brand *:aria-[current=page]:bg-brand *:aria-[current=page]:text-white" hidden>
+  <nav id="nav" aria-label="Pages" class="print:hidden flex flex-wrap gap-2 *:rounded-md *:px-3 *:py-1.5 *:font-semibold *:not-aria-[current=page]:hover:text-brand *:aria-[current=page]:bg-brand *:aria-[current=page]:text-white" hidden>
     <a href="#" data-page="content">Daily attendance</a>
     <a href="#details" data-page="details" hidden>My details</a>
+    <a href="#leave" data-page="leave">Leave<span id="leave-count"></span></a>
     <a href="#requests" data-page="requests" hidden>Change requests<span id="request-count"></span></a>
+    <a href="#payroll" data-page="payroll" hidden>Payroll</a>
   </nav>
   <p id="error" role="alert" class="alert" hidden></p>
   <section id="sign-in" class="card mx-auto max-w-sm" hidden>
@@ -104,6 +106,11 @@
         <label class="grid gap-1">Details <textarea name="body" rows="3" maxlength="5000" class="field"></textarea></label>
         <button class="btn-primary">Post for this month</button>
       </form>
+      <div id="tardiness-section" class="mt-5" hidden>
+        <h3 id="tardiness-title" class="font-bold"></h3>
+        <p id="tardiness-total" class="my-1"></p>
+        <ul id="tardiness" class="flex flex-wrap gap-1.5"></ul>
+      </div>
       <h3 id="birthdays-title" class="mt-5 font-bold"></h3>
       <ul id="birthdays" class="divide-y divide-line"></ul>
     </section>
@@ -124,6 +131,8 @@
     <section class="card">
       <h2 id="profile-name" class="mb-3 text-lg font-bold wrap-anywhere"></h2>
       <dl id="profile-details" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></dl>
+      <div class="mt-5 mb-3 flex flex-wrap items-center gap-3"><h3 class="font-bold">Work schedule</h3><button type="button" id="schedule-set" class="btn" hidden>Set schedule</button></div>
+      <ul id="profile-schedules" class="grid gap-2"></ul>
       <h3 class="mt-5 mb-3 font-bold">Personal details</h3>
       <p id="profile-personal-empty" class="text-muted" hidden>Not filled in yet.</p>
       <dl id="profile-personal" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></dl>
@@ -135,7 +144,7 @@
       </div>
       <dl id="profile-summary" class="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4"></dl>
       <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
-        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2"><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Note</th></tr></thead>
+        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2"><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Minutes late</th><th>Note</th></tr></thead>
         <tbody id="profile-rows" class="divide-y divide-line border-b border-line"></tbody>
       </table></div>
       <p id="profile-empty" class="py-4" hidden>No attendance recorded this month.</p>
@@ -167,11 +176,95 @@
         <div class="flex gap-2 sm:col-span-2"><button id="details-submit" class="btn-primary"></button><button type="button" id="details-cancel" class="btn">Cancel</button></div>
       </form>
     </section>
+    <section class="card">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="net-pay-title" class="text-lg font-bold" aria-live="polite"></h2>
+        <div class="flex gap-2"><button type="button" id="year-prev" class="btn">Previous year</button><button type="button" id="year-next" class="btn disabled:pointer-events-none disabled:opacity-50">Next year</button></div>
+      </div>
+      <p class="mb-3 text-sm text-muted">After additions and deductions. Only you and HR/Admin can see this.</p>
+      <table class="w-full max-w-md text-left">
+        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-1.5"><th>Month</th><th class="text-right">Net salary</th></tr></thead>
+        <tbody id="net-pay" class="divide-y divide-line border-b border-line"></tbody>
+        <tfoot><tr class="font-bold *:px-2.5 *:py-1.5"><td>Total</td><td id="net-pay-total" class="text-right tabular-nums"></td></tr></tfoot>
+      </table>
+    </section>
+  </div>
+  <div id="leave" class="space-y-4" hidden>
+    <div class="grid items-start gap-4 md:grid-cols-2">
+      <section class="card">
+        <h2 class="mb-3 text-lg font-bold">Request leave</h2>
+        <form id="leave-form" class="grid gap-3">
+          <label id="leave-employee" class="grid gap-1" hidden>Employee <select name="employeeId" required class="field"></select></label>
+          <label class="grid gap-1">Type <select name="type" required class="field"></select></label>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="grid gap-1">First day <input name="from" type="date" required class="field"></label>
+            <label class="grid gap-1">Last day <input name="to" type="date" required class="field"></label>
+          </div>
+          <p id="leave-days" role="status" class="text-sm text-muted empty:hidden"></p>
+          <label class="grid gap-1">Reason <textarea name="reason" rows="3" required maxlength="500" class="field"></textarea></label>
+          <p id="leave-error" role="alert" class="alert" hidden></p>
+          <button class="btn-primary">Send for approval</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2 class="text-lg font-bold">Waiting for approval</h2>
+        <p id="leave-none" class="py-3 text-muted" hidden>No leave is waiting for approval.</p>
+        <ul id="leave-pending" class="divide-y divide-line"></ul>
+      </section>
+    </div>
+    <section class="card">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="leave-year" class="text-lg font-bold" aria-live="polite"></h2>
+        <div class="flex gap-2"><button type="button" id="leave-prev" class="btn">Previous year</button><button type="button" id="leave-next" class="btn">Next year</button></div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
+        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2"><th id="leave-name-column">Employee</th><th>Type</th><th>Dates</th><th>Working days</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="leave-rows" class="divide-y divide-line border-b border-line"></tbody>
+      </table></div>
+      <p id="leave-empty" class="py-4" hidden>No decided leave this year.</p>
+    </section>
   </div>
   <div id="requests" class="space-y-4" hidden>
     <h2 class="text-lg font-bold">Change requests</h2>
     <p id="requests-empty" class="card" hidden>No changes are waiting for approval.</p>
     <div id="request-list" class="space-y-4"></div>
+  </div>
+  <div id="payroll" class="space-y-4" hidden>
+    <dl id="payroll-totals" class="grid grid-cols-2 gap-3 lg:grid-cols-5"></dl>
+    <section class="card">
+      <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <h2 id="payroll-title" class="text-lg font-bold" aria-live="polite"></h2>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="grid gap-1 text-sm text-muted">Month <input type="month" id="payroll-month" required placeholder="YYYY-MM" class="field text-base"></label>
+          <button type="button" id="payroll-create-all" class="btn-primary disabled:pointer-events-none disabled:opacity-50">Create missing payslips</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
+        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2">
+          <th>Employee</th><th class="text-right">Monthly salary</th><th class="text-right">Base pay</th><th class="text-right">Additions</th>
+          <th class="text-right">Deductions</th><th class="text-right">Net pay</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="payroll-rows" class="divide-y divide-line border-b border-line"></tbody>
+      </table></div>
+      <p id="payroll-empty" class="py-4" hidden>No employees yet. Add them on the Daily attendance page.</p>
+    </section>
+  </div>
+  <div id="payslip" class="mx-auto max-w-2xl space-y-4" hidden>
+    <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <a href="#payroll" class="link">&larr; Back to payroll</a>
+      <button type="button" id="payslip-print" class="btn-primary">Print or save as PDF</button>
+    </div>
+    <section class="card print:border-0">
+      <img src="icon.svg" alt="MACHAi" class="mb-3 size-12">
+      <h2 class="text-xl font-bold">Payslip</h2>
+      <p id="payslip-month" class="mb-3 text-muted"></p>
+      <p id="payslip-name" class="font-bold wrap-anywhere"></p>
+      <p id="payslip-job" class="mb-4 wrap-anywhere"></p>
+      <table class="w-full text-left">
+        <tbody id="payslip-lines" class="divide-y divide-line border-y border-line"></tbody>
+        <tfoot><tr class="text-lg font-bold *:px-2.5 *:py-2"><td>Net pay</td><td id="payslip-net" class="text-right tabular-nums"></td></tr></tfoot>
+      </table>
+    </section>
   </div>
 </main>
 <dialog id="edit" class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
@@ -208,6 +301,43 @@
     <p class="text-sm text-muted">Give them this password privately. They can change it after signing in.</p>
     <p id="login-error" role="alert" class="alert" hidden></p>
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="login-cancel" class="btn">Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="schedule" class="m-auto w-[min(460px,94vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+  <form id="schedule-form" class="grid gap-3">
+    <h2 id="schedule-name" class="text-lg font-bold wrap-anywhere"></h2>
+    <label class="grid gap-1">Applies from <input name="from" type="date" required class="field"></label>
+    <div class="grid grid-cols-2 gap-3">
+      <label class="grid gap-1">Start <input name="start" type="time" required class="field"></label>
+      <label class="grid gap-1">End <input name="end" type="time" required class="field"></label>
+    </div>
+    <label class="grid gap-1">Unpaid break (minutes) <input name="breakMinutes" type="number" min="0" max="1439" step="1" required class="field"></label>
+    <fieldset><legend class="mb-1">Working days</legend><div id="schedule-days" class="flex flex-wrap gap-x-4 gap-y-2"></div></fieldset>
+    <label class="flex items-start gap-2"><input name="recheck" type="checkbox" class="mt-1"> <span>Also update days already recorded from that date<span class="block text-sm text-muted">Marks them late or present again using this schedule. Late days you excused will be late again.</span></span></label>
+    <p class="text-sm text-muted">Payslips already created change only when you press Recalculate tardiness.</p>
+    <p id="schedule-error" role="alert" class="alert" hidden></p>
+    <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="schedule-cancel" class="btn">Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="salary" class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+  <form id="salary-form" class="grid gap-3">
+    <h2 id="salary-name" class="text-lg font-bold wrap-anywhere"></h2>
+    <label class="grid gap-1">Monthly salary <input name="amount" type="number" min="0" max="999999999.99" step="0.01" required class="field"></label>
+    <p class="text-sm text-muted">Payslips already created keep their own base pay.</p>
+    <p id="salary-error" role="alert" class="alert" hidden></p>
+    <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="salary-cancel" class="btn">Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="payslip-edit" class="m-auto w-[min(620px,94vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+  <form id="payslip-form" class="grid gap-3">
+    <h2 id="payslip-edit-name" class="text-lg font-bold wrap-anywhere"></h2>
+    <label class="grid gap-1">Base pay <input id="payslip-base" type="number" min="0" max="999999999.99" step="0.01" required class="field"></label>
+    <div id="payslip-items" class="grid gap-2"></div>
+    <div class="flex flex-wrap gap-2"><button type="button" id="add-addition" class="btn">Add addition</button><button type="button" id="add-deduction" class="btn">Add deduction</button><button type="button" id="update-tardiness" class="btn">Recalculate tardiness</button></div>
+    <p id="payslip-tardiness" role="status" class="text-sm text-muted" hidden></p>
+    <p>Net pay: <strong id="payslip-edit-net"></strong></p>
+    <p id="payslip-error" role="alert" class="alert" hidden></p>
+    <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="payslip-cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
 <dialog id="password" class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">

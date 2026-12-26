@@ -1,6 +1,9 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { createLimiter, createSessions, hashPassword, verifyPassword } from './auth.js';
+import { addLeaveRoutes } from './leave.js';
+import { addPayrollRoutes } from './payroll.js';
+import { addScheduleRoutes, createSchedules } from './schedule.js';
 import { verseFor } from './verses.js';
 
 const STATUSES = ['present', 'late', 'absent', 'leave'];
@@ -78,9 +81,14 @@ function personalDetails(body, today) {
   return details;
 }
 
-/** `lateAfter` is the last on-time check-in (HH:MM); `now` is injectable for tests. */
-export function createApp(db, { lateAfter = '09:00', now = () => new Date() } = {}) {
+/**
+ * `lateAfter` is the last on-time check-in (HH:MM) and `workHours` the hours per day for employees without
+ * a schedule; `workDays` per month sets the pay rate for tardiness deductions; `now` is injectable for tests.
+ */
+export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 8, currency = '', now = () => new Date() } = {}) {
   if (!TIME.test(lateAfter)) throw new Error('LATE_AFTER must be HH:MM');
+  if (!(workDays > 0 && workDays <= 31)) throw new Error('WORK_DAYS must be more than 0 and at most 31');
+  if (!(workHours > 0 && workHours <= 24)) throw new Error('WORK_HOURS must be more than 0 and at most 24');
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '50kb' }));
@@ -95,6 +103,7 @@ export function createApp(db, { lateAfter = '09:00', now = () => new Date() } = 
   const record = (id, date) =>
     db.prepare('SELECT * FROM attendance WHERE employee_id = ? AND date = ?').get(id, date);
 
+  const schedules = createSchedules(db, { lateAfter, workHours });
   const sessions = createSessions(db, now);
   const limiter = createLimiter(now);
   const dummyHash = hashPassword('unused');
@@ -274,6 +283,15 @@ export function createApp(db, { lateAfter = '09:00', now = () => new Date() } = 
     res.status(204).end();
   });
 
+  // One employee's late days in a month.
+  const tardinessOf = (id, month) => {
+    const days = db.prepare(`SELECT date, check_in AS checkIn FROM attendance
+      WHERE employee_id = ? AND status = 'late' AND date BETWEEN ? AND ? ORDER BY date`)
+      .all(id, `${month}-01`, `${month}-31`)
+      .map(({ date, checkIn }) => ({ date, minutes: schedules.lateMinutes(id, date, checkIn) }));
+    return { days, minutes: days.reduce((total, d) => total + d.minutes, 0) };
+  };
+
   // Everything needed for one day's screen. Employees get only their own attendance.
   app.get('/api/daily', (req, res) => {
     const today = localDate(now());
@@ -297,7 +315,11 @@ export function createApp(db, { lateAfter = '09:00', now = () => new Date() } = 
       FROM employee_details d JOIN employees e ON e.id = d.employee_id
       WHERE e.active = 1 AND substr(day, 1, 2) = ?
       ORDER BY day, e.name COLLATE NOCASE`).all(date.slice(5, 7));
-    res.json({ date, today, summary: isHr ? summary : null, attendance, info, monthly, birthdays, verse: verseFor(today), pendingRequests: isHr ? pendingCount() : null });
+    res.json({ date, today, summary: isHr ? summary : null, attendance, info, monthly, birthdays,
+      // Only ever the signed-in person's own, HR/Admin included.
+      tardiness: req.user.employeeId ? tardinessOf(req.user.employeeId, date.slice(0, 7)) : null,
+      verse: verseFor(today), pendingRequests: isHr ? pendingCount() : null,
+      pendingLeave: isHr ? leave.pendingCount() : null });
   });
 
   app.get('/api/employees', hr, (_req, res) => {
@@ -332,10 +354,14 @@ export function createApp(db, { lateAfter = '09:00', now = () => new Date() } = 
       FROM attendance WHERE employee_id = ? AND date BETWEEN ? AND ? ORDER BY date DESC`)
       .all(id, `${month}-01`, `${month}-31`);
     const summary = { present: 0, late: 0, absent: 0, leave: 0 };
-    for (const row of attendance) summary[row.status]++;
+    for (const row of attendance) {
+      summary[row.status]++;
+      row.lateMinutes = row.status === 'late' ? schedules.lateMinutes(id, row.date, row.checkIn) : 0;
+    }
     res.json({
       employee: { id, name, email: address, department, position, active: active === 1 },
-      details: detailsOf(id), month, thisMonth, summary, attendance,
+      details: detailsOf(id), month, thisMonth, today, summary, attendance,
+      schedules: schedules.list(id), defaultStart: lateAfter,
     });
   });
   // Deactivate rather than delete, so attendance history is kept.
@@ -355,7 +381,7 @@ export function createApp(db, { lateAfter = '09:00', now = () => new Date() } = 
     const at = localTime(d);
     if (record(e.id, date)) throw new HttpError(409, 'Attendance is already recorded for today');
     db.prepare('INSERT INTO attendance (employee_id, date, status, check_in) VALUES (?, ?, ?, ?)')
-      .run(e.id, date, at > lateAfter ? 'late' : 'present', at);
+      .run(e.id, date, schedules.lateMinutes(e.id, date, at) ? 'late' : 'present', at);
     res.status(201).json(record(e.id, date));
   });
   app.post('/api/attendance/check-out', (req, res) => {
@@ -428,6 +454,22 @@ export function createApp(db, { lateAfter = '09:00', now = () => new Date() } = 
     const { changes } = db.prepare('DELETE FROM monthly_info WHERE id = ?').run(Number(req.params.id));
     if (!changes) throw new HttpError(404, 'Item not found');
     res.status(204).end();
+  });
+
+  const leave = addLeaveRoutes(app, db, {
+    hr, employee, HttpError, parseDate, schedules, stamp, text, today: () => localDate(now()),
+  });
+  addScheduleRoutes(app, db, schedules, { hr, employee, HttpError, parseDate, time });
+  const { netPay } = addPayrollRoutes(app, db, {
+    hr, employee, currency, currentMonth: () => localDate(now()).slice(0, 7), HttpError, parseMonth, schedules, text, workDays,
+  });
+
+  // The signed-in person's own net salary for each month of a year.
+  app.get('/api/net-pay', (req, res) => {
+    const id = ownId(req);
+    const thisYear = localDate(now()).slice(0, 4);
+    const year = req.query.year === undefined ? thisYear : parseMonth(`${req.query.year}-01`).slice(0, 4);
+    res.json({ year, thisYear, currency, months: netPay(id, year) });
   });
 
   app.use('/api', () => { throw new HttpError(404, 'Not found'); });

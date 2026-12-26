@@ -124,7 +124,9 @@ test('setup works once and the session reports the role', async () => {
 const HR_ONLY = [['GET', '/employees'], ['POST', '/employees'], ['PATCH', '/employees/1'],
   ['PUT', '/employees/1/login'], ['PUT', '/attendance'], ['POST', '/daily-info'], ['DELETE', '/daily-info/1'],
   ['POST', '/monthly-info'], ['PUT', '/monthly-info/1'], ['DELETE', '/monthly-info/1'],
-  ['GET', '/detail-requests'], ['POST', '/detail-requests/1']];
+  ['GET', '/detail-requests'], ['POST', '/detail-requests/1'],
+  ['GET', '/payroll'], ['PUT', '/employees/1/salary'], ['PUT', '/employees/1/schedule'], ['DELETE', '/employees/1/schedule/2026-03-01'], ['POST', '/payslips'],
+  ['GET', '/payslips/1'], ['PUT', '/payslips/1'], ['DELETE', '/payslips/1']];
 
 test('signed-out callers get 401 everywhere', async () => {
   for (const [method, path] of [...HR_ONLY, ['GET', '/daily'], ['POST', '/attendance/check-in'],
@@ -297,4 +299,22 @@ test('details are validated and need an employee login', async () => {
     assert.equal((await call('POST', '/details', { ...DETAILS, ...bad }, cookie)).status, 400, JSON.stringify(bad));
   }
   assert.equal((await call('POST', '/details', DETAILS)).status, 409); // HR login without an employee record
+});
+
+test('the monthly tardiness is only ever your own, for HR/Admin too', async () => {
+  const ana = await addLogin('ana');
+  const ben = await addLogin('ben');
+  const late = (employeeId, date, checkIn) => call('PUT', '/attendance', { employeeId, date, status: 'late', checkIn });
+  await late(ben.id, '2026-03-10', '09:30');
+  await late(ben.id, '2026-03-03', '09:15');
+  await late(ben.id, '2026-03-04'); // no check-in time
+  await late(ben.id, '2026-02-27', '10:00'); // another month
+  await call('PUT', '/attendance', { employeeId: ana.id, date: '2026-03-03', status: 'present', checkIn: '09:20' });
+  const tardiness = async (cookie) => (await call('GET', '/daily?date=2026-03-15', undefined, cookie)).body.tardiness;
+  assert.deepEqual(await tardiness(ben.cookie), { minutes: 45, days: [
+    { date: '2026-03-03', minutes: 15 }, { date: '2026-03-04', minutes: 0 }, { date: '2026-03-10', minutes: 30 }] });
+  assert.deepEqual(await tardiness(ana.cookie), { minutes: 0, days: [] });
+  const cara = await addLogin('cara', 'hr');
+  assert.deepEqual(await tardiness(cara.cookie), { minutes: 0, days: [] });
+  assert.equal(await tardiness(), null); // an HR login without an employee
 });

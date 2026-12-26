@@ -1,3 +1,5 @@
+import { createLeave } from './leave.js';
+import { createPayroll } from './payroll.js';
 import { tableView } from './table.js';
 
 const $ = (id) => document.getElementById(id);
@@ -71,12 +73,18 @@ function showSignIn() {
   $('info').replaceChildren();
   $('monthly').replaceChildren();
   $('birthdays').replaceChildren();
+  $('tardiness').replaceChildren();
+  $('net-pay').replaceChildren();
+  $('tardiness-total').textContent = $('net-pay-total').textContent = '';
   $('summary').replaceChildren();
   $('account').hidden = $('content').hidden = $('profile').hidden = true;
   $('nav').hidden = $('details').hidden = $('requests').hidden = true;
-  for (const id of ['profile-details', 'profile-personal', 'profile-rows', 'details-facts', 'details-pending-changes', 'request-list']) {
+  $('payroll').hidden = $('payslip').hidden = $('leave').hidden = true;
+  for (const id of ['profile-details', 'profile-personal', 'profile-schedules', 'profile-rows', 'details-facts', 'details-pending-changes', 'request-list']) {
     $(id).replaceChildren();
   }
+  payroll.clear();
+  leave.clear();
   $('details-form').reset();
   $('sign-in').hidden = false;
   $('setup-hint').hidden = !setup;
@@ -96,17 +104,24 @@ async function start() {
   $('table-tools').hidden = $('pager').hidden = !isHr;
   $('list-title').textContent = isHr ? 'Employee list' : 'My attendance';
   $('nav').querySelector('[data-page=details]').hidden = !user.employeeId;
+  $('nav').querySelector('[data-page=payroll]').hidden = !isHr;
   showRequestCount(null);
+  showLeaveCount(null);
   await route();
 }
-// The address picks the page: #employee-5 is that employee's page, #details and #requests
-// are their own pages, and anything else is the daily one.
+// The address picks the page: #employee-5 is that employee's page, #payslip-5 is one
+// payslip, #details, #leave, #requests and #payroll are their own pages, and anything else is the daily one.
 async function route() {
   const { hash } = location;
   const id = /^#employee-(\d+)$/.exec(hash)?.[1];
-  const page = id ? 'profile' : hash === '#details' && user.employeeId ? 'details'
-    : hash === '#requests' && user.role === 'hr' ? 'requests' : 'content';
-  const loaders = { profile: () => loadProfile(id), details: loadDetails, requests: loadRequests, content: () => load(current?.date) };
+  const slip = user.role === 'hr' && /^#payslip-(\d+)$/.exec(hash)?.[1];
+  const page = id ? 'profile' : slip ? 'payslip' : hash === '#details' && user.employeeId ? 'details'
+    : hash === '#leave' ? 'leave' : hash === '#requests' && user.role === 'hr' ? 'requests'
+      : hash === '#payroll' && user.role === 'hr' ? 'payroll' : 'content';
+  const loaders = {
+    profile: () => loadProfile(id), details: loadDetails, leave: () => leave.load(), requests: loadRequests,
+    payroll: () => payroll.load(), payslip: () => payroll.loadPayslip(slip), content: () => load(current?.date),
+  };
   try {
     await loaders[page]();
   } catch (err) {
@@ -148,6 +163,7 @@ function renderProfile() {
   $('profile-details').replaceChildren(
     fact('Email', employee.email), fact('Department', employee.department || 'Not set'),
     fact('Position', employee.position || 'Not set'), fact('Status', employee.active ? 'Active' : 'Inactive'));
+  renderSchedules();
   $('profile-month').textContent = `Attendance, ${formatDay(`${month}-01`, { month: 'long', year: 'numeric' })}`;
   $('month-next').disabled = month >= thisMonth;
   $('profile-summary').replaceChildren(...Object.entries(summary).map(([key, count]) => fact(LABELS[key], count)));
@@ -157,8 +173,71 @@ function renderProfile() {
     el('td', {}, badge(r.status)),
     el('td', { textContent: r.checkIn ?? '-' }),
     el('td', { textContent: r.checkOut ?? '-' }),
+    el('td', { textContent: r.lateMinutes || '-' }),
     el('td', { className: 'min-w-32 whitespace-normal wrap-anywhere', textContent: r.note }))));
 }
+
+const WEEK = ['1', '2', '3', '4', '5', '6', '0']; // Monday first; 0 is Sunday
+// 2026-03-01 is a Sunday.
+const dayName = (digit) => formatDay(`2026-03-0${Number(digit) + 1}`, { weekday: 'short' });
+$('schedule-days').append(...WEEK.map((digit) => el('label', { className: 'flex items-center gap-1.5' },
+  el('input', { type: 'checkbox', name: 'days', value: digit }), dayName(digit))));
+
+function renderSchedules() {
+  const { employee, schedules, defaultStart, today } = profile;
+  const isHr = user.role === 'hr';
+  const now = schedules.find((s) => s.from <= today);
+  $('schedule-set').hidden = !isHr;
+  $('profile-schedules').replaceChildren(...schedules.map((s) => {
+    const from = formatDay(s.from, { day: 'numeric', month: 'short', year: 'numeric' });
+    const row = el('li', { className: 'flex flex-wrap items-center gap-x-3 gap-y-1' },
+      el('span', { className: s === now ? 'font-semibold' : 'text-muted',
+        textContent: `${s.start}\u2013${s.end}, ${s.breakMinutes} min break, ${WEEK.filter((d) => s.days.includes(d)).map(dayName).join(' ')}` }),
+      el('span', { className: 'text-sm text-muted', textContent: `from ${from}${s === now ? ' (current)' : ''}` }));
+    if (isHr) {
+      row.append(button('Remove', () => confirm(`Remove the schedule from ${from}? Days it covered will use the one before it.`) && attempt(async () => {
+        await api('DELETE', `/employees/${employee.id}/schedule/${s.from}`);
+        await loadProfile(employee.id, profile.month);
+      })));
+    }
+    return row;
+  }));
+  if (!now) {
+    $('profile-schedules').append(el('li', { className: 'text-muted', textContent: `Default: late after ${defaultStart}, every day.` }));
+  }
+}
+$('schedule-set').onclick = () => {
+  const { employee, schedules, defaultStart, today } = profile;
+  const s = schedules.find((row) => row.from <= today) ?? { start: defaultStart, end: '', breakMinutes: 60, days: '12345' };
+  const { elements } = $('schedule-form');
+  $('schedule-form').reset();
+  $('schedule-name').textContent = `Work schedule, ${employee.name}`;
+  $('schedule-error').hidden = true;
+  elements.from.value = today;
+  for (const key of ['start', 'end', 'breakMinutes']) elements[key].value = s[key];
+  for (const box of elements.days) box.checked = s.days.includes(box.value);
+  $('schedule').showModal();
+};
+$('schedule-cancel').onclick = () => $('schedule').close();
+$('schedule-form').onsubmit = (e) => {
+  e.preventDefault();
+  const { elements } = e.target;
+  attempt(async () => {
+    await api('PUT', `/employees/${profile.employee.id}/schedule`, {
+      from: elements.from.value, start: elements.start.value, end: elements.end.value,
+      breakMinutes: Number(elements.breakMinutes.value),
+      days: [...elements.days].filter((box) => box.checked).map((box) => Number(box.value)),
+      recheck: elements.recheck.checked,
+    });
+    $('schedule').close();
+    await loadProfile(profile.employee.id, profile.month);
+  }, $('schedule-error'));
+};
+// Call before loading; the result tells whether that load is still the latest one.
+const startLoad = () => { const id = ++loadId; return () => id === loadId; };
+const showLeaveCount = (count) => { $('leave-count').textContent = count ? ` (${count})` : ''; }; // HR/Admin only
+const payroll = createPayroll({ $, api, attempt, button, el, formatDay, startLoad });
+const leave = createLeave({ $, api, attempt, button, el, formatDay, getUser: () => user, showCount: showLeaveCount, startLoad });
 function changeMonth(step) {
   const d = new Date(`${profile.month}-01T00:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() + step);
@@ -186,11 +265,31 @@ const changeList = (from, to) => el('dl', { className: 'grid gap-3' }, ...Object
 let mine;
 async function loadDetails() {
   const id = ++loadId;
-  const data = await api('GET', '/details');
+  const [data, pay] = await Promise.all([api('GET', '/details'), api('GET', '/net-pay')]);
   if (id !== loadId) return;
   mine = data;
   renderDetails();
+  renderNetPay(pay);
 }
+// The signed-in person's own net salary, January to December.
+let payYear;
+function renderNetPay({ year, thisYear, currency, months }) {
+  payYear = Number(year);
+  $('net-pay-title').textContent = `My net salary, ${year}`;
+  $('year-next').disabled = year >= thisYear;
+  $('net-pay').replaceChildren(...months.map(({ month, net }) => el('tr', { className: '*:px-2.5 *:py-1.5' },
+    el('td', { textContent: formatDay(`${month}-01`, { month: 'long' }) }),
+    el('td', { className: `text-right tabular-nums ${net === null ? 'text-muted' : ''}`, textContent: net === null ? 'No payslip' : payroll.money(net) }))));
+  $('net-pay-total').textContent = payroll.money(months.reduce((total, { net }) => total + (net ?? 0), 0), currency);
+}
+// Loads only the pay, so a details form being filled in is left alone.
+const changeYear = (step) => attempt(async () => {
+  const id = ++loadId;
+  const pay = await api('GET', `/net-pay?year=${payYear + step}`);
+  if (id === loadId) renderNetPay(pay);
+});
+$('year-prev').onclick = () => changeYear(-1);
+$('year-next').onclick = () => changeYear(1);
 function renderDetails(changing = false) {
   const { details, request } = mine;
   const pending = request?.status === 'pending';
@@ -305,11 +404,26 @@ function renderVerse() {
     return [span, ' '];
   }));
 }
+// The signed-in person's own late days, one tick each. Hidden for logins without an employee.
+function renderTardiness() {
+  const { date, tardiness } = current;
+  $('tardiness-section').hidden = !tardiness;
+  if (!tardiness) return;
+  const { days, minutes } = tardiness;
+  $('tardiness-title').textContent = `My ${formatDay(date, { month: 'long' })} tardiness`;
+  $('tardiness-total').textContent = days.length
+    ? `Late ${days.length} ${days.length === 1 ? 'time' : 'times'}, ${minutes} min` : 'Not late this month.';
+  $('tardiness').replaceChildren(...days.map((d) => el('li', {
+    className: `rounded px-2 py-0.5 text-sm whitespace-nowrap ${STATUS_CLASS.late}`,
+    textContent: `\u2713 ${formatDay(d.date, { month: 'short', day: 'numeric' })}${d.minutes ? `, ${d.minutes} min` : ''}`,
+  })));
+}
 function render() {
   const isHr = user.role === 'hr';
   const { date, summary, info, monthly, birthdays } = current;
   $('date').value = date;
   showRequestCount(current.pendingRequests);
+  showLeaveCount(current.pendingLeave);
   renderVerse();
   $('summary').replaceChildren(...Object.entries(summary ? LABELS : {}).map(([key, label]) =>
     el('div', { className: 'rounded-lg border border-line bg-white px-3.5 py-2.5' },
@@ -326,6 +440,7 @@ function render() {
     ...(isHr ? [el('div', { className: 'flex gap-2' }, button('Edit', () => openMonthlyEdit(i)),
       button('Remove', () => confirm(`Remove "${i.title}"?`) && act('DELETE', `/monthly-info/${i.id}`)))] : [])))
     : [el('li', { className: 'py-2', textContent: 'Nothing posted for this month.' })]));
+  renderTardiness();
   $('birthdays-title').textContent = `${formatDay(date, { month: 'long' })} birthdays`;
   // 2000 is a leap year, so 29 February is always a valid date here.
   $('birthdays').replaceChildren(...(birthdays.length ? birthdays.map((b) => el('li', { className: 'flex justify-between gap-3 py-2' },

@@ -16,8 +16,8 @@ employee to create, change or remove their login.
 
 | Role | Can do |
 | --- | --- |
-| HR/Admin | Everything: employees, logins, all attendance, daily and monthly information |
-| Employee | Check in and out, see their own attendance, read daily and monthly information, fill in their own details |
+| HR/Admin | Everything: employees, logins, all attendance, daily and monthly information, leave, payroll |
+| Employee | Check in and out, see their own attendance, read daily and monthly information, see their own net salary, request leave, fill in their own details |
 
 Click a name to open that employee's read-only page: their details and attendance by
 month. Employees can open only their own.
@@ -27,6 +27,9 @@ month. HR/Admin adds, edits and removes them; employees can read them. To post f
 month, first pick any date in it. The card also lists that month's birthdays, taken from
 **My details** of active employees. Everyone signed in sees the name and day, not the year.
 
+It also counts the signed-in person's own tardiness that month, with a tick for every late day and
+its minutes. Nobody sees anyone else's there; HR/Admin finds it on each employee's page.
+
 The daily page shows a Bible verse that changes every day, taken in turn from the list in
 `src/verses.js`. It is shown in English (King James Version); the list also keeps the Tagalog text.
 
@@ -34,6 +37,55 @@ Employees fill in **My details** (phone, birth date, address, civil status, emer
 contact) and can save it once. Later changes wait under **Change requests** until
 HR/Admin approves or declines them. Only HR/Admin and that employee can see the details,
 apart from the birthday list above.
+
+## Work schedules
+
+On an employee's page, HR/Admin presses **Set schedule** to give them a start and end time, an
+unpaid break and working days. A check-in after the start is late; on other days of the week it
+never is. A schedule applies from its date until the next one, so a shift change does not affect
+earlier days. Employees without a schedule use `LATE_AFTER` and `WORK_HOURS`, every day.
+
+Days already recorded keep their status unless **Also update days already recorded** is ticked.
+
+## Leave
+
+On the **Leave** page, employees pick a type (vacation, sick, emergency or unpaid), the first and last
+day, and give a reason. HR/Admin approves or declines each request, and can file one for an employee.
+
+Approving marks every working day in the dates as **On leave** in attendance. Rest days in the
+employee's schedule are skipped; without a schedule every day counts, weekends included. A day
+already recorded as present or late stops the approval, so correct that day or decline the request.
+
+Employees can cancel a request while it waits. Only HR/Admin can cancel approved leave, which puts
+attendance back as it was. Nobody decides their own request, unless they are the only HR/Admin.
+
+There are no half days, leave balances or pay deductions, unpaid leave included. The types are
+listed at the top of `src/leave.js`.
+
+## Payroll
+
+HR/Admin only. Set each employee's monthly salary, create payslips for a month, then add
+additions and deductions by hand. A payslip copies the salary when it is created, so later
+salary changes do not alter it. **View** opens a payslip to print or save as PDF.
+
+Employees see only their own net salary: **My details** lists it from January to December, one
+year at a time. It appears as soon as the payslip is created and follows every edit.
+
+**Tardiness** is deducted automatically when a payslip is created, for every day marked late
+in that month:
+
+    monthly salary / WORK_DAYS / hours per day / 60 x minutes after the scheduled start
+
+Hours per day come from the employee's schedule, without the break.
+
+A day never deducts more than a full day's pay. To excuse a late day, change its status to
+present. Late days without a check-in time are not deducted. The amount is copied like the
+salary: if attendance changes after the payslip is created, open **Edit**, press
+**Recalculate tardiness** and save. Create payslips after the month ends to include every day.
+
+Payroll does not calculate tax or deduct absences, and payslips are not locked after payment.
+
+## Sessions
 
 Sessions last 7 days. Resetting a password signs that person out everywhere.
 
@@ -47,7 +99,10 @@ the page, keep `npm run dev:css` running to rebuild on every change.
 
 | Name | Default | Meaning |
 | --- | --- | --- |
-| `LATE_AFTER` | `09:00` | Check-ins after this time are marked late |
+| `LATE_AFTER` | `09:00` | Check-ins after this time are late, for employees without a schedule |
+| `WORK_DAYS` | `22` | Working days per month, for the tardiness rate |
+| `WORK_HOURS` | `8` | Working hours per day, for employees without a schedule |
+| `CURRENCY` | none | Label shown before payroll amounts, e.g. `PHP` |
 | `TZ` | system | Time zone for dates and times, e.g. `Europe/London` |
 | `PORT`, `HOST` | `3000`, `127.0.0.1` | Where the server listens |
 | `DB_PATH` | `data/hr.db` | Database file |
