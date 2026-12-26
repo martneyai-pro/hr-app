@@ -15,6 +15,7 @@ let needsCode = false;
 let loginFor;
 let current;
 let editing;
+let editStart; // when the employee being edited starts that day, or null on a rest day
 let editingMonthly;
 let profile;
 let loadId = 0;
@@ -476,6 +477,10 @@ function syncTimes() {
 }
 function openEdit(r) {
   editing = { employeeId: r.employeeId, date: current.date };
+  editStart = r.start;
+  $('edit-start').textContent = r.start
+    ? `Late after ${r.start}. Changing the check-in updates the status; to excuse a late day, set it to Present afterwards.`
+    : 'Rest day: a check-in is never late.';
   $('edit-name').textContent = `${r.name}, ${current.date}`;
   $('edit-error').hidden = true;
   editForm.status.value = r.status ?? 'present';
@@ -486,6 +491,11 @@ function openEdit(r) {
   $('edit').showModal();
 }
 editForm.status.onchange = syncTimes;
+// Both times are HH:MM, so they compare as text. HR/Admin can still pick another status afterwards.
+editForm.checkIn.oninput = () => {
+  const { value } = editForm.checkIn;
+  if (value) editForm.status.value = editStart && value > editStart ? 'late' : 'present';
+};
 $('cancel').onclick = () => $('edit').close();
 $('edit-form').onsubmit = (e) => {
   e.preventDefault();

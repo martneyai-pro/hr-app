@@ -45,6 +45,9 @@ unpaid break and working days. A check-in after the start is late; on other days
 never is. A schedule applies from its date until the next one, so a shift change does not affect
 earlier days. Employees without a schedule use `LATE_AFTER` and `WORK_HOURS`, every day.
 
+When HR/Admin edits a day's check-in time, the status changes to late or present to match the
+schedule. To excuse a late day, set the status back to present before saving.
+
 Days already recorded keep their status unless **Also update days already recorded** is ticked.
 
 ## Leave

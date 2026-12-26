@@ -92,3 +92,11 @@ test('invalid schedules are rejected', async () => {
   }
   assert.deepEqual((await page()).schedules, []);
 });
+
+test('the daily page gives the start time each day is judged by, or none on a rest day', async () => {
+  const start = async (date) => (await call('GET', `/daily?date=${date}`)).body.attendance[0].start;
+  await schedule({ from: '2026-03-03' });
+  assert.equal(await start('2026-03-02'), '09:00'); // before the schedule: the default
+  assert.equal(await start('2026-03-03'), '08:00');
+  assert.equal(await start('2026-03-07'), null); // Saturday
+});

@@ -275,7 +275,8 @@
       <option value="present">Present</option><option value="late">Late</option>
       <option value="absent">Absent</option><option value="leave">On leave</option>
     </select></label>
-    <label class="grid gap-1">Check-in <input type="time" name="checkIn" class="field"></label>
+    <label class="grid gap-1">Check-in <input type="time" name="checkIn" aria-describedby="edit-start" class="field"></label>
+    <p id="edit-start" class="text-sm text-muted"></p>
     <label class="grid gap-1">Check-out <input type="time" name="checkOut" class="field"></label>
     <label class="grid gap-1">Note <input name="note" maxlength="500" class="field"></label>
     <p id="edit-error" role="alert" class="alert" hidden></p>

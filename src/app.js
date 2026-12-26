@@ -320,7 +320,11 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
       WHERE (e.active = 1 OR a.id IS NOT NULL) AND (? OR e.id = ?)
       ORDER BY e.name COLLATE NOCASE`).all(date, Number(isHr), req.user.employeeId);
     const summary = { total: attendance.length, present: 0, late: 0, absent: 0, leave: 0, unrecorded: 0 };
-    for (const row of attendance) summary[row.status ?? 'unrecorded']++;
+    for (const row of attendance) {
+      summary[row.status ?? 'unrecorded']++;
+      // A check-in after this is late; null on a rest day, when none is.
+      row.start = schedules.isWorkday(row.employeeId, date) ? schedules.forDate(row.employeeId, date).start : null;
+    }
     const info = db.prepare('SELECT id, title, body FROM daily_info WHERE date = ? ORDER BY id').all(date);
     const monthly = db.prepare('SELECT id, month, title, body FROM monthly_info WHERE month = ? ORDER BY id').all(date.slice(0, 7));
     // Everyone sees these, so only the name and MM-DD are sent, never the birth year.
