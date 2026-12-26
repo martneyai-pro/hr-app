@@ -11,6 +11,7 @@ const STATUS_CLASS = {
 };
 let user;
 let setup = false;
+let needsCode = false;
 let loginFor;
 let current;
 let editing;
@@ -89,13 +90,15 @@ function showSignIn() {
   $('sign-in').hidden = false;
   $('setup-hint').hidden = !setup;
   $('sign-in-title').textContent = $('sign-in-button').textContent = setup ? 'Create account' : 'Sign in';
-  const { password } = $('sign-in-form').elements;
+  const { password, code } = $('sign-in-form').elements;
+  $('setup-code').hidden = code.disabled = !(setup && needsCode);
   password.autocomplete = setup ? 'new-password' : 'current-password';
   password.minLength = setup ? 8 : 0;
 }
 async function start() {
   const session = await api('GET', '/session');
   setup = session.setup;
+  needsCode = session.setupCode;
   if (!session.user) return showSignIn();
   user = session.user;
   const isHr = user.role === 'hr';

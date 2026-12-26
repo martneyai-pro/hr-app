@@ -17,11 +17,17 @@ export async function verifyPassword(password, stored) {
   return timingSafeEqual(await scryptAsync(password, salt, 64), key);
 }
 
-/** Sessions live in the database; only a hash of each token is stored. */
-export function createSessions(db, now) {
+/** Compares two secrets without revealing by timing how much of them matches. */
+export function sameSecret(a, b) {
+  const digest = (value) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
+
+/** Sessions live in the database; only a hash of each token is stored. `httpsOnly` keeps cookies off plain HTTP. */
+export function createSessions(db, now, httpsOnly = false) {
   const digest = (token) => createHash('sha256').update(token).digest('hex');
   const tokenOf = (req) => /(?:^|;\s*)hr_session=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
-  const options = (req) => ({ httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/' });
+  const options = (req) => ({ httpOnly: true, sameSite: 'strict', secure: httpsOnly || req.secure, path: '/' });
   return {
     start(req, res, userId) {
       const token = randomBytes(32).toString('base64url');

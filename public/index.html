@@ -35,6 +35,7 @@
     <h2 id="sign-in-title" class="mb-3 text-lg font-bold">Sign in</h2>
     <p id="setup-hint" class="mb-3 text-muted" hidden>Create the first HR/Admin account. It can add employees and give them logins.</p>
     <form id="sign-in-form" class="grid gap-3">
+      <label id="setup-code" class="grid gap-1" hidden>Setup code <input name="code" type="password" required maxlength="200" autocomplete="off" class="field"></label>
       <label class="grid gap-1">Email <input name="email" type="email" required maxlength="200" autocomplete="username" class="field"></label>
       <label class="grid gap-1">Password <input name="password" type="password" required maxlength="200" class="field"></label>
       <button id="sign-in-button" class="btn-primary">Sign in</button>

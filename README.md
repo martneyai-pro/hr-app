@@ -106,10 +106,24 @@ the page, keep `npm run dev:css` running to rebuild on every change.
 | `TZ` | system | Time zone for dates and times, e.g. `Europe/London` |
 | `PORT`, `HOST` | `3000`, `127.0.0.1` | Where the server listens |
 | `DB_PATH` | `data/hr.db` | Database file |
+| `TRUST_PROXY` | `0` | How many proxies stand in front of the app, usually `1` when hosted |
+| `SETUP_CODE` | none | Secret needed to create the first account from another computer, at least 16 characters |
+
+## Hosting it online
+
+A web host puts its own server (a proxy) in front of the app and handles HTTPS there. Set:
+
+- `TRUST_PROXY=1`, so the sign-in limit sees each visitor's own address, and sign-in works only over HTTPS.
+- `SETUP_CODE` to a long random secret. The page asks for it when creating the first account. Without
+  it, the first account can only be made on the computer running the app. Remove it afterwards.
+- `DB_PATH` to a folder that updates do not replace, and back that file up.
+- `TZ` to your time zone, or check-in times will be wrong.
+
+Do not set `TRUST_PROXY` without a proxy: visitors could then fake their address.
 
 ## Known limits
 
-- The server speaks plain HTTP. Put HTTPS in front before making it reachable from
+- The server speaks plain HTTP. Put HTTPS in front (see above) before making it reachable from
   other computers, or passwords can be read on the network.
 - There is no "forgot password" email. HR/Admin sets a new password instead, so keep
   at least two HR/Admin accounts.

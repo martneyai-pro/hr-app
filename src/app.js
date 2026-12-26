@@ -1,6 +1,6 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import { createLimiter, createSessions, hashPassword, verifyPassword } from './auth.js';
+import { createLimiter, createSessions, hashPassword, sameSecret, verifyPassword } from './auth.js';
 import { addLeaveRoutes } from './leave.js';
 import { addPayrollRoutes } from './payroll.js';
 import { addScheduleRoutes, createSchedules } from './schedule.js';
@@ -84,13 +84,18 @@ function personalDetails(body, today) {
 /**
  * `lateAfter` is the last on-time check-in (HH:MM) and `workHours` the hours per day for employees without
  * a schedule; `workDays` per month sets the pay rate for tardiness deductions; `now` is injectable for tests.
+ * `trustProxy` is how many proxies stand in front (0 for none); with any, sign-in needs HTTPS. `setupCode`
+ * lets whoever knows it create the first account from another computer.
  */
-export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 8, currency = '', now = () => new Date() } = {}) {
+export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 8, currency = '', trustProxy = 0, setupCode = '', now = () => new Date() } = {}) {
   if (!TIME.test(lateAfter)) throw new Error('LATE_AFTER must be HH:MM');
   if (!(workDays > 0 && workDays <= 31)) throw new Error('WORK_DAYS must be more than 0 and at most 31');
   if (!(workHours > 0 && workHours <= 24)) throw new Error('WORK_HOURS must be more than 0 and at most 24');
+  if (!(Number.isInteger(trustProxy) && trustProxy >= 0)) throw new Error('TRUST_PROXY must be 0 or the number of proxies');
+  if (setupCode && setupCode.length < 16) throw new Error('SETUP_CODE must be at least 16 characters');
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', trustProxy); // so req.ip is the visitor, not the proxy
   app.use(express.json({ limit: '50kb' }));
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
   app.use((req, _res, next) => { req.body ??= {}; next(); });
@@ -104,7 +109,7 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
     db.prepare('SELECT * FROM attendance WHERE employee_id = ? AND date = ?').get(id, date);
 
   const schedules = createSchedules(db, { lateAfter, workHours });
-  const sessions = createSessions(db, now);
+  const sessions = createSessions(db, now, trustProxy > 0);
   const limiter = createLimiter(now);
   const dummyHash = hashPassword('unused');
   const needsSetup = () => !db.prepare('SELECT 1 FROM users').get();
@@ -116,12 +121,21 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
     next();
   });
   app.get('/api/session', (req, res) => {
-    res.json({ user: req.user ? publicUser(req.user) : null, setup: needsSetup() });
+    res.json({ user: req.user ? publicUser(req.user) : null, setup: needsSetup(), setupCode: needsSetup() && Boolean(setupCode) });
   });
-  // First run only: creates the first HR/Admin, and only from this computer.
+  // A proxy on this computer also connects from 127.0.0.1, so the address typed in the browser must be local too.
+  const fromThisComputer = (req) => trustProxy === 0
+    && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+    && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host ?? '')
+    && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
+  // First run only: creates the first HR/Admin, with the setup code if there is one, else only from this computer.
   app.post('/api/setup', async (req, res) => {
-    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
-      throw new HttpError(403, 'Set up the first account on the computer running the server');
+    if (setupCode) {
+      const { code } = req.body;
+      if (!limiter.allow(`setup|${req.ip}`)) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
+      if (typeof code !== 'string' || !sameSecret(code, setupCode)) throw new HttpError(403, 'Wrong setup code');
+    } else if (!fromThisComputer(req)) {
+      throw new HttpError(403, 'Set up the first account on the computer running the server, or set SETUP_CODE');
     }
     const address = email(req.body.email);
     const password = newPassword(req.body.password);

@@ -117,7 +117,7 @@ test('monthly information shows every day of its month and can be edited and rem
 test('setup works once and the session reports the role', async () => {
   assert.equal((await call('POST', '/setup', { email: 'x@example.com', password: PASSWORD }, '')).status, 409);
   assert.deepEqual((await call('GET', '/session')).body,
-    { user: { email: 'boss@example.com', role: 'hr', name: null, employeeId: null }, setup: false });
+    { user: { email: 'boss@example.com', role: 'hr', name: null, employeeId: null }, setup: false, setupCode: false });
   assert.equal((await call('GET', '/session', undefined, '')).body.user, null);
 });
 
