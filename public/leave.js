@@ -1,5 +1,5 @@
 /** The Leave page. Helpers come from app.js. */
-export function createLeave({ $, api, attempt, button, el, formatDay, getUser, showCount, startLoad }) {
+export function createLeave({ $, api, attempt, button, el, formatDay, getUser, person, primary, showCount, startLoad }) {
   const form = $('leave-form').elements;
   // Full class names, so Tailwind can find them when it builds the styles.
   const STATUS = {
@@ -14,7 +14,6 @@ export function createLeave({ $, api, attempt, button, el, formatDay, getUser, s
   const dates = (r, options) => [...new Set([r.from, r.to])]
     .map((date) => formatDay(date, { day: 'numeric', month: 'short', year: 'numeric', ...options })).join(' – ');
   const count = (days) => `${days} working ${days === 1 ? 'day' : 'days'}`;
-  const nameLink = (r) => el('a', { href: `#employee-${r.employeeId}`, className: 'link', textContent: r.name });
 
   async function load(newYear = year) {
     const isLatest = startLoad();
@@ -51,17 +50,15 @@ export function createLeave({ $, api, attempt, button, el, formatDay, getUser, s
     $('leave-none').hidden = requests.length > 0;
     $('leave-pending').replaceChildren(...requests.map((r) => {
       const actions = el('div', { className: 'mt-3 flex flex-wrap gap-2' });
-      const item = el('li', { className: 'py-3' },
-        el('p', { className: 'font-semibold wrap-anywhere' }, ...(isHr() ? [nameLink(r), ', '] : []), `${r.type} leave`),
+      const item = el('li', { className: 'note' }, ...(isHr() ? [person(r.employeeId, r.name)] : []),
+        el('p', { className: 'mt-1 font-semibold wrap-anywhere', textContent: `${r.type} leave` }),
         el('p', { textContent: `${dates(r, { weekday: 'short' })}, ${count(r.days)}` }),
         el('p', { className: 'my-1 whitespace-pre-wrap wrap-anywhere', textContent: r.reason }),
         el('p', { className: 'text-sm text-muted', textContent: `Sent ${r.createdAt}` }));
       if (r.canDecide) {
         const reason = el('input', { className: 'field', maxLength: 500 });
-        const approve = button('Approve', () => act(`/leave/${r.id}`, { approve: true }));
-        approve.className = 'btn-primary';
         item.append(el('label', { className: 'mt-3 grid max-w-md gap-1' }, 'Reason if declining (optional, the employee sees it)', reason));
-        actions.append(approve, button('Decline', () => act(`/leave/${r.id}`, { approve: false, reason: reason.value })));
+        actions.append(primary('Approve', () => act(`/leave/${r.id}`, { approve: true })), button('Decline', () => act(`/leave/${r.id}`, { approve: false, reason: reason.value })));
       } else if (isHr()) {
         item.append(el('p', { className: 'text-sm text-muted', textContent: 'Another HR/Admin must decide your own request.' }));
       }
@@ -80,13 +77,13 @@ export function createLeave({ $, api, attempt, button, el, formatDay, getUser, s
       const [label, colors] = STATUS[r.status];
       const by = r.decidedBy ? `By ${r.decidedBy}` : '';
       return el('tr', { className: '*:px-2.5 *:py-2' },
-        ...(isHr() ? [el('td', {}, nameLink(r))] : []),
+        ...(isHr() ? [el('td', {}, person(r.employeeId, r.name))] : []),
         el('td', { textContent: r.type }),
         el('td', { textContent: dates(r) }),
         el('td', { className: 'tabular-nums', textContent: r.days }),
         el('td', { className: 'min-w-40 whitespace-normal wrap-anywhere', textContent: r.reason }),
         el('td', { className: 'min-w-32 whitespace-normal wrap-anywhere' },
-          el('span', { className: `rounded px-2 py-0.5 text-sm ${colors}`, textContent: label }),
+          el('span', { className: `badge ${colors}`, textContent: label }),
           el('div', { className: 'text-sm text-muted', textContent: [r.decision, by].filter(Boolean).join('. ') })),
         el('td', {}, ...(r.canCancel ? [button('Cancel leave', () =>
           confirm(`Cancel this leave for ${r.name}? Its days are also removed from attendance.`) && act(`/leave/${r.id}/cancel`))] : [])));

@@ -8,54 +8,119 @@
   <link rel="stylesheet" href="tailwind.css">
 </head>
 <body class="bg-surface text-navy">
-<header class="bg-navy text-white print:hidden">
-  <div class="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-      <img src="logo.svg" alt="MACHAi" width="176" height="36" class="-ml-1 h-9 w-auto">
-      <h1 class="text-xl font-semibold">Daily attendance</h1>
+<main id="sign-in" class="landing" hidden>
+  <svg class="landing-stars" aria-hidden="true"><circle cx="8%" cy="30%" r="2"/><circle cx="19%" cy="62%" r="1.5"/><circle cx="31%" cy="22%" r="2.5"/><circle cx="44%" cy="48%" r="1.5"/><circle cx="55%" cy="16%" r="2"/><circle cx="88%" cy="20%" r="2.5"/><circle cx="95%" cy="58%" r="1.5"/></svg>
+  <svg class="landing-cloud top-[16%] -left-10" viewBox="0 0 200 80" aria-hidden="true"><path d="M30 80a28 28 0 0 1 2-56 44 44 0 0 1 82-4 32 32 0 0 1 50 20 20 20 0 0 1 6 40Z"/></svg>
+  <svg class="landing-cloud top-[8%] right-[2%]" viewBox="0 0 200 80" aria-hidden="true"><path d="M30 80a28 28 0 0 1 2-56 44 44 0 0 1 82-4 32 32 0 0 1 50 20 20 20 0 0 1 6 40Z"/></svg>
+  <svg class="landing-hills" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="var(--far)" d="M0 150C170 20 330 40 520 150S900 250 1200 60V400H0Z"/>
+    <path fill="var(--near)" d="M0 290C240 170 420 230 640 290S1010 330 1200 220V400H0Z"/>
+  </svg>
+  <img src="logo.svg" alt="MACHAi" width="176" height="36" class="-ml-1 h-9 w-auto">
+  <div class="mx-auto grid w-full max-w-[1100px] items-center gap-x-12 gap-y-6 pt-6 lg:grid-cols-2">
+    <div class="text-center lg:text-left">
+      <h1 id="greeting" class="text-4xl leading-none font-extrabold tracking-tight text-balance sm:text-6xl lg:text-7xl">Hello!</h1>
+      <p class="mx-auto mt-3 max-w-md text-lg text-balance sm:text-xl lg:mx-0 lg:mt-5">Check in for the day, ask for leave and see your pay, all in one place.</p>
     </div>
-    <div id="account" class="flex flex-wrap items-center gap-2" hidden>
-      <label id="date-label" class="flex items-center gap-2">Date <input type="date" id="date" required class="field w-auto focus-visible:outline-brand-light"></label>
-      <span id="who" class="wrap-anywhere"></span>
-      <button type="button" id="open-password" class="btn text-navy focus-visible:outline-brand-light">Change password</button>
-      <button type="button" id="logout" class="btn text-navy focus-visible:outline-brand-light">Sign out</button>
+    <div class="mx-auto w-full max-w-sm">
+      <p id="cat-says" class="cat-says" aria-hidden="true"></p>
+      <div id="cat" class="cat" aria-hidden="true">
+        <svg viewBox="0 0 180 160"><g class="cat-head">
+          <path fill="#fff" d="M0 26C0 2 26 -8 43 9L74 40Q90 54 106 40L137 9C154 -8 180 2 180 26V118A42 42 0 0 1 138 160H42A42 42 0 0 1 0 118Z"/>
+          <g class="cat-eyes" fill="#10142b"><rect class="cat-eye" x="42" y="68" width="26" height="50" rx="13"/><rect class="cat-eye" x="112" y="68" width="26" height="50" rx="13"/></g>
+        </g></svg>
+      </div>
+      <section class="landing-card" aria-labelledby="sign-in-title">
+        <svg class="cat-paws" viewBox="0 0 180 160" aria-hidden="true">
+          <g class="cat-paw-left"><rect x="4" y="124" width="48" height="38" rx="19" fill="#8fa2ff"/><path d="M21 149v9M35 149v9" stroke="#2446f5" stroke-width="3" stroke-linecap="round"/></g>
+          <g class="cat-paw-right"><rect x="128" y="124" width="48" height="38" rx="19" fill="#8fa2ff"/><path d="M145 149v9M159 149v9" stroke="#2446f5" stroke-width="3" stroke-linecap="round"/></g>
+        </svg>
+        <h2 id="sign-in-title" class="mb-3 text-2xl font-bold">Sign in</h2>
+        <p id="setup-hint" class="mb-3 text-muted" hidden>Create the first HR/Admin account. It can add employees and give them logins.</p>
+        <p id="sign-in-error" role="alert" class="alert mb-3" hidden></p>
+        <form id="sign-in-form" class="grid gap-3">
+          <label id="setup-code" class="grid gap-1" hidden>Setup code <input name="code" type="password" required maxlength="200" autocomplete="off" class="field"></label>
+          <label class="grid gap-1">Email <input name="email" type="email" required maxlength="200" autocomplete="username" class="field"></label>
+          <div class="grid gap-1">
+            <label for="sign-in-password">Password</label>
+            <div class="relative">
+              <input id="sign-in-password" name="password" type="password" required maxlength="200" class="field pr-18">
+              <button type="button" id="show-password" aria-label="Show password" class="absolute inset-y-0 right-0 cursor-pointer rounded-xl px-3.5 font-semibold text-brand hover:text-brand-dark">Show</button>
+            </div>
+          </div>
+          <button id="sign-in-button" class="btn-primary mt-1">Sign in</button>
+        </form>
+      </section>
     </div>
   </div>
-</header>
-<main class="mx-auto max-w-[1100px] space-y-4 p-4">
-  <nav id="nav" aria-label="Pages" class="print:hidden flex flex-wrap gap-2 *:rounded-md *:px-3 *:py-1.5 *:font-semibold *:not-aria-[current=page]:hover:text-brand *:aria-[current=page]:bg-brand *:aria-[current=page]:text-white" hidden>
-    <a href="#" data-page="content">Daily attendance</a>
-    <a href="#details" data-page="details" hidden>My details</a>
-    <a href="#leave" data-page="leave">Leave<span id="leave-count"></span></a>
-    <a href="#requests" data-page="requests" hidden>Change requests<span id="request-count"></span></a>
-    <a href="#payroll" data-page="payroll" hidden>Payroll</a>
-  </nav>
-  <p id="error" role="alert" class="alert" hidden></p>
-  <section id="sign-in" class="card mx-auto max-w-sm" hidden>
-    <h2 id="sign-in-title" class="mb-3 text-lg font-bold">Sign in</h2>
-    <p id="setup-hint" class="mb-3 text-muted" hidden>Create the first HR/Admin account. It can add employees and give them logins.</p>
-    <form id="sign-in-form" class="grid gap-3">
-      <label id="setup-code" class="grid gap-1" hidden>Setup code <input name="code" type="password" required maxlength="200" autocomplete="off" class="field"></label>
-      <label class="grid gap-1">Email <input name="email" type="email" required maxlength="200" autocomplete="username" class="field"></label>
-      <label class="grid gap-1">Password <input name="password" type="password" required maxlength="200" class="field"></label>
-      <button id="sign-in-button" class="btn-primary">Sign in</button>
-    </form>
-  </section>
-  <div id="content" class="space-y-4" hidden>
-  <dl id="summary" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"></dl>
-  <section id="verse" class="verse">
-    <svg class="verse-sun" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="22" fill="currentColor"/>
-      <circle class="verse-rays" cx="50" cy="50" r="37" fill="none" stroke="currentColor" stroke-width="14" pathLength="24" stroke-dasharray="0.6 1.4"/>
+</main>
+<svg class="hidden" aria-hidden="true"><defs>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19.500c.6-3.500 3-5.500 6.500-5.500s5.900 2 6.500 5.500M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 14.600c2 .8 3.200 2.500 3.500 4.900"/></symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24"><path d="M12 3v18M3 12a9 9 0 0 1 18 0c-1.500-1.700-4.500-1.700-6 0-1.500-1.700-4.500-1.700-6 0-1.500-1.700-4.500-1.700-6 0Z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 20 1-4.500L16.500 4a2 2 0 0 1 3 0l.5.500a2 2 0 0 1 0 3L8.500 19 4 20ZM14 6.500l3.500 3.500"/></symbol>
+  <symbol id="i-pay" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M15 15h2.500"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5l-9 5H4ZM19 9.500a3.500 3.500 0 0 1 0 5M8 14l1 5.500"/></symbol>
+  <symbol id="i-month" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="15" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-cake" viewBox="0 0 24 24"><path d="M4 20v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7ZM4 15.500c2.700 2 5.300-2 8 0s5.300-2 8 0M12 11V7.500M12 4.500v.1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
+<header id="app-header" class="hero print:hidden" data-mood="idle" hidden>
+  <div class="hero-sky" aria-hidden="true">
+    <svg class="landing-stars"><circle cx="8%" cy="60%" r="2"/><circle cx="23%" cy="24%" r="1.500"/><circle cx="41%" cy="70%" r="2"/><circle cx="58%" cy="38%" r="1.500"/><circle cx="70%" cy="74%" r="2"/><circle cx="95%" cy="50%" r="2"/></svg>
+    <svg class="landing-cloud top-[26%] left-[46%]" viewBox="0 0 200 80"><path d="M30 80a28 28 0 0 1 2-56 44 44 0 0 1 82-4 32 32 0 0 1 50 20 20 20 0 0 1 6 40Z"/></svg>
+    <svg class="landing-hills" viewBox="0 0 1200 400" preserveAspectRatio="none">
+      <path fill="var(--far)" d="M0 150C170 20 330 40 520 150S900 250 1200 60V400H0Z"/>
+      <path fill="var(--near)" d="M0 290C240 170 420 230 640 290S1010 330 1200 220V400H0Z"/>
     </svg>
-    <h2 class="text-sm font-bold">Bible verse of the day</h2>
-    <figure class="mt-1">
-      <blockquote id="verse-text" class="font-serif text-base leading-snug sm:text-lg sm:leading-snug"></blockquote>
-      <figcaption class="mt-1 text-sm"><strong id="verse-reference"></strong> (King James Version)</figcaption>
-    </figure>
-  </section>
+  </div>
+  <div class="mx-auto max-w-[1240px] px-4 pt-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <img src="logo.svg" alt="MACHAi" width="176" height="36" class="-ml-1 h-8 w-auto sm:h-9">
+      <div id="account" class="flex flex-wrap items-center gap-2" hidden>
+        <span id="who" class="flex items-center gap-2 font-semibold wrap-anywhere"></span>
+        <button type="button" id="open-password" class="btn-sky">Change password</button>
+        <button type="button" id="logout" class="btn-sky">Sign out</button>
+      </div>
+    </div>
+    <div class="flex items-end justify-between gap-4 sm:min-h-44">
+      <div class="min-w-0 py-6 sm:py-8">
+        <h1 id="hero-title" class="text-3xl leading-tight font-extrabold tracking-tight text-balance wrap-anywhere sm:text-5xl sm:leading-none"></h1>
+        <p id="hero-about" class="mt-2 max-w-md sm:text-lg"></p>
+        <label id="date-label" class="mt-4 flex w-fit flex-wrap items-center gap-2 font-semibold">Showing <input type="date" id="date" required class="field w-auto"></label>
+      </div>
+      <div class="hero-cat-side" aria-hidden="true">
+        <p id="hero-says" class="cat-says hero-says"></p>
+        <div id="hero-cat" class="hero-cat">
+          <svg viewBox="0 0 180 150">
+            <clipPath id="hero-edge"><path d="M-20-60h220v210H-20Z"/></clipPath>
+            <g clip-path="url(#hero-edge)"><g class="cat-head">
+              <path fill="#fff" d="M0 26C0 2 26 -8 43 9L74 40Q90 54 106 40L137 9C154 -8 180 2 180 26V118A42 42 0 0 1 138 160H42A42 42 0 0 1 0 118ZM20 130H160V220H20Z"/>
+              <g class="cat-eyes" fill="#10142b"><rect class="cat-eye" x="42" y="62" width="26" height="50" rx="13"/><rect class="cat-eye" x="112" y="62" width="26" height="50" rx="13"/></g>
+            </g></g>
+            <g class="cat-paw-left"><rect x="4" y="124" width="48" height="38" rx="19" fill="#8fa2ff"/><path d="M21 149v9M35 149v9" stroke="#2446f5" stroke-width="3" stroke-linecap="round"/></g>
+            <g class="cat-paw-right"><rect x="128" y="124" width="48" height="38" rx="19" fill="#8fa2ff"/><path d="M145 149v9M159 149v9" stroke="#2446f5" stroke-width="3" stroke-linecap="round"/></g>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <nav id="nav" aria-label="Pages" class="tabs" hidden>
+    <a href="#" data-page="content"><svg aria-hidden="true"><use href="#i-clock"/></svg>Daily attendance</a>
+    <a href="#details" data-page="details" hidden><svg aria-hidden="true"><use href="#i-user"/></svg>My details</a>
+    <a href="#leave" data-page="leave"><svg aria-hidden="true"><use href="#i-leave"/></svg>Leave<span id="leave-count" class="count"></span></a>
+    <a href="#requests" data-page="requests" hidden><svg aria-hidden="true"><use href="#i-edit"/></svg>Change requests<span id="request-count" class="count"></span></a>
+    <a href="#payroll" data-page="payroll" hidden><svg aria-hidden="true"><use href="#i-pay"/></svg>Payroll</a>
+    </nav>
+  </div>
+</header>
+<main id="app" class="mx-auto max-w-[1240px] px-4 pt-5 pb-12 print:p-0">
+  <p id="error" role="alert" class="alert mb-5" hidden></p>
+  <div id="content" class="page" hidden>
+  <section id="my-day" class="my-day" aria-label="My day" hidden></section>
+  <dl id="summary" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"></dl>
   <section class="card">
-    <h2 id="list-title" class="mb-3 text-lg font-bold">Employee list</h2>
+    <div class="titled"><svg class="chip" data-tone="total" aria-hidden="true"><use href="#i-team"/></svg><h2 id="list-title">Employee list</h2></div>
     <div id="table-tools" class="mb-3 flex flex-wrap items-end gap-3">
       <label class="grid grow gap-1 text-sm text-muted sm:max-w-xs">Search <input type="search" id="search" placeholder="Name, position, department, note" class="field text-base"></label>
       <label class="grid gap-1 text-sm text-muted">Status <select id="status-filter" class="field text-base">
@@ -66,7 +131,7 @@
         <option>10</option><option>25</option><option>50</option><option>100</option>
       </select></label>
     </div>
-    <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
+    <div class="overflow-x-auto"><table class="stack w-full text-left whitespace-nowrap">
       <thead id="columns" class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2">
         <th data-sort="name"><button type="button" class="cursor-pointer font-bold hover:text-brand">Employee<span aria-hidden="true" class="ml-1 inline-block w-3"></span></button></th>
         <th data-sort="department"><button type="button" class="cursor-pointer font-bold hover:text-brand">Department<span aria-hidden="true" class="ml-1 inline-block w-3"></span></button></th>
@@ -74,11 +139,11 @@
         <th data-sort="checkIn"><button type="button" class="cursor-pointer font-bold hover:text-brand">In<span aria-hidden="true" class="ml-1 inline-block w-3"></span></button></th>
         <th data-sort="checkOut"><button type="button" class="cursor-pointer font-bold hover:text-brand">Out<span aria-hidden="true" class="ml-1 inline-block w-3"></span></button></th>
         <th data-sort="note"><button type="button" class="cursor-pointer font-bold hover:text-brand">Note<span aria-hidden="true" class="ml-1 inline-block w-3"></span></button></th>
-        <th>Actions</th>
+        <th id="actions-column">Actions</th>
       </tr></thead>
       <tbody id="rows" class="divide-y divide-line border-b border-line"></tbody>
     </table></div>
-    <p id="empty" class="py-4" hidden></p>
+    <p id="empty" class="empty mt-3" hidden></p>
     <div id="pager" class="mt-3 flex flex-wrap items-center justify-between gap-3">
       <p id="range" role="status" class="text-sm text-muted"></p>
       <div class="flex items-center gap-2">
@@ -88,78 +153,85 @@
       </div>
     </div>
   </section>
-  <div class="grid items-start gap-4 md:grid-cols-2">
-    <section class="card">
-      <h2 class="mb-3 text-lg font-bold">Daily information</h2>
-      <ul id="info" class="mb-4 divide-y divide-line border-b border-line"></ul>
-      <form id="info-form" class="grid gap-3" hidden>
-        <label class="grid gap-1">Title <input name="title" required maxlength="200" class="field"></label>
-        <label class="grid gap-1">Details <textarea name="body" rows="3" maxlength="5000" class="field"></textarea></label>
-        <button class="btn-primary">Post for this day</button>
-      </form>
-    </section>
-    <section class="card">
-      <h2 class="text-lg font-bold">Monthly information</h2>
-      <p id="monthly-month" class="mb-3 text-sm text-muted"></p>
-      <ul id="monthly" class="mb-4 divide-y divide-line border-b border-line"></ul>
-      <form id="monthly-form"class="grid gap-3" hidden>
-        <label class="grid gap-1">Title <input name="title" required maxlength="200" class="field"></label>
-        <label class="grid gap-1">Details <textarea name="body" rows="3" maxlength="5000" class="field"></textarea></label>
-        <button class="btn-primary">Post for this month</button>
-      </form>
-      <div id="tardiness-section" class="mt-5" hidden>
-        <h3 id="tardiness-title" class="font-bold"></h3>
-        <p id="tardiness-total" class="my-1"></p>
+  <div class="grid items-start gap-5 md:grid-cols-2">
+    <div class="grid gap-5">
+      <section class="card">
+        <div class="titled"><svg class="chip" data-tone="late" aria-hidden="true"><use href="#i-news"/></svg><h2>Daily information</h2></div>
+        <ul id="info" class="grid gap-3"></ul>
+        <details id="info-add" class="composer" hidden><summary>Post something for this day</summary>
+        <form id="info-form" class="grid gap-3">
+          <label class="grid gap-1">Title <input name="title" required maxlength="200" class="field"></label>
+          <label class="grid gap-1">Details <textarea name="body" rows="3" maxlength="5000" class="field"></textarea></label>
+          <button class="btn-primary">Post for this day</button>
+        </form></details>
+      </section>
+      <section class="card">
+        <div class="titled"><svg class="chip" data-tone="leave" aria-hidden="true"><use href="#i-month"/></svg><div><h2>Monthly information</h2><p id="monthly-month" class="text-sm text-muted"></p></div></div>
+        <ul id="monthly" class="grid gap-3"></ul>
+        <details id="monthly-add" class="composer" hidden><summary>Post something for this month</summary>
+        <form id="monthly-form" class="grid gap-3">
+          <label class="grid gap-1">Title <input name="title" required maxlength="200" class="field"></label>
+          <label class="grid gap-1">Details <textarea name="body" rows="3" maxlength="5000" class="field"></textarea></label>
+          <button class="btn-primary">Post for this month</button>
+        </form></details>
+      </section>
+    </div>
+    <div class="grid gap-5">
+      <section id="tardiness-section" class="card" hidden>
+        <div class="titled"><svg class="chip" data-tone="late" aria-hidden="true"><use href="#i-clock"/></svg><h2 id="tardiness-title"></h2></div>
+        <p id="tardiness-total" class="mb-2"></p>
         <ul id="tardiness" class="flex flex-wrap gap-1.5"></ul>
-      </div>
-      <h3 id="birthdays-title" class="mt-5 font-bold"></h3>
-      <ul id="birthdays" class="divide-y divide-line"></ul>
-    </section>
-    <section id="add-employee" class="card" hidden>
-      <h2 class="mb-3 text-lg font-bold">Add employee</h2>
-      <form id="employee-form" class="grid gap-3">
-        <label class="grid gap-1">Name <input name="name" required maxlength="200" class="field"></label>
-        <label class="grid gap-1">Email <input name="email" type="email" required maxlength="200" class="field"></label>
-        <label class="grid gap-1">Department <input name="department" maxlength="200" class="field"></label>
-        <label class="grid gap-1">Position <input name="position" maxlength="200" class="field"></label>
-        <button class="btn-primary">Add employee</button>
-      </form>
-    </section>
+      </section>
+      <section class="card">
+        <div class="titled"><svg class="chip" data-tone="absent" aria-hidden="true"><use href="#i-cake"/></svg><h2 id="birthdays-title"></h2></div>
+        <ul id="birthdays" class="grid gap-2"></ul>
+      </section>
+      <section id="add-employee" class="card" hidden>
+        <div class="titled"><svg class="chip" data-tone="present" aria-hidden="true"><use href="#i-plus"/></svg><h2>Add employee</h2></div>
+        <form id="employee-form" class="grid gap-3 lg:grid-cols-2">
+          <label class="grid gap-1">Name <input name="name" required maxlength="200" class="field"></label>
+          <label class="grid gap-1">Email <input name="email" type="email" required maxlength="200" class="field"></label>
+          <label class="grid gap-1">Department <input name="department" maxlength="200" class="field"></label>
+          <label class="grid gap-1">Position <input name="position" maxlength="200" class="field"></label>
+          <button class="btn-primary lg:col-span-2">Add employee</button>
+        </form>
+      </section>
+    </div>
   </div>
   </div>
-  <div id="profile" class="space-y-4" hidden>
-    <a href="#" class="link mb-4 inline-block">&larr; Back to daily attendance</a>
+  <div id="profile" class="page" hidden>
+    <a href="#" class="btn w-fit">&larr; Back to daily attendance</a>
     <section class="card">
-      <h2 id="profile-name" class="mb-3 text-lg font-bold wrap-anywhere"></h2>
+      <h2 id="profile-name" class="mb-5 flex items-center gap-3 text-2xl font-extrabold wrap-anywhere"></h2>
       <dl id="profile-details" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></dl>
-      <div class="mt-5 mb-3 flex flex-wrap items-center gap-3"><h3 class="font-bold">Work schedule</h3><button type="button" id="schedule-set" class="btn" hidden>Set schedule</button></div>
+      <div class="mt-5 mb-3 flex flex-wrap items-center gap-3"><h3 class="text-lg font-bold">Work schedule</h3><button type="button" id="schedule-set" class="btn" hidden>Set schedule</button></div>
       <ul id="profile-schedules" class="grid gap-2"></ul>
-      <h3 class="mt-5 mb-3 font-bold">Personal details</h3>
-      <p id="profile-personal-empty" class="text-muted" hidden>Not filled in yet.</p>
+      <h3 class="mt-6 mb-3 text-lg font-bold">Personal details</h3>
+      <p id="profile-personal-empty" class="empty" hidden>Not filled in yet.</p>
       <dl id="profile-personal" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></dl>
     </section>
     <section class="card">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="profile-month" class="text-lg font-bold" aria-live="polite"></h2>
+        <div class="titled"><svg class="chip" data-tone="leave" aria-hidden="true"><use href="#i-month"/></svg><h2 id="profile-month" aria-live="polite"></h2></div>
         <div class="flex gap-2"><button type="button" id="month-prev" class="btn">Previous month</button><button type="button" id="month-next" class="btn disabled:pointer-events-none disabled:opacity-50">Next month</button></div>
       </div>
       <dl id="profile-summary" class="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4"></dl>
-      <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
+      <div class="overflow-x-auto"><table class="stack w-full text-left whitespace-nowrap">
         <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2"><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Minutes late</th><th>Note</th></tr></thead>
         <tbody id="profile-rows" class="divide-y divide-line border-b border-line"></tbody>
       </table></div>
-      <p id="profile-empty" class="py-4" hidden>No attendance recorded this month.</p>
+      <p id="profile-empty" class="empty mt-3" hidden>No attendance recorded this month.</p>
     </section>
   </div>
-  <div id="details" class="space-y-4" hidden>
+  <div id="details" class="page" hidden>
     <section id="details-pending" class="card" hidden>
-      <h2 class="mb-1 text-lg font-bold">Waiting for HR/Admin approval</h2>
+      <div class="titled"><svg class="chip" data-tone="late" aria-hidden="true"><use href="#i-edit"/></svg><h2>Waiting for HR/Admin approval</h2></div>
       <p id="details-pending-date" class="mb-3 text-muted"></p>
       <div id="details-pending-changes"></div>
     </section>
     <p id="details-decided" role="status" class="card" hidden></p>
     <section class="card">
-      <h2 class="mb-1 text-lg font-bold">My details</h2>
+      <div class="titled"><svg class="chip" data-tone="total" aria-hidden="true"><use href="#i-user"/></svg><h2>My details</h2></div>
       <p id="details-hint" class="mb-4 text-muted"></p>
       <div id="details-saved">
         <dl id="details-facts" class="mb-4 grid gap-3 sm:grid-cols-2"></dl>
@@ -179,21 +251,21 @@
     </section>
     <section class="card">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="net-pay-title" class="text-lg font-bold" aria-live="polite"></h2>
+        <div class="titled"><svg class="chip" data-tone="present" aria-hidden="true"><use href="#i-pay"/></svg><h2 id="net-pay-title" aria-live="polite"></h2></div>
         <div class="flex gap-2"><button type="button" id="year-prev" class="btn">Previous year</button><button type="button" id="year-next" class="btn disabled:pointer-events-none disabled:opacity-50">Next year</button></div>
       </div>
-      <p class="mb-3 text-sm text-muted">After additions and deductions. Only you and HR/Admin can see this.</p>
-      <table class="w-full max-w-md text-left">
-        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-1.5"><th>Month</th><th class="text-right">Net salary</th></tr></thead>
+      <p class="mt-2 mb-3 text-sm text-muted">After additions and deductions. Only you and HR/Admin can see this.</p>
+      <table class="w-full text-left">
+        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-1.5"><th>Month</th><td class="hidden w-1/2 sm:table-cell"></td><th class="text-right">Net salary</th></tr></thead>
         <tbody id="net-pay" class="divide-y divide-line border-b border-line"></tbody>
-        <tfoot><tr class="font-bold *:px-2.5 *:py-1.5"><td>Total</td><td id="net-pay-total" class="text-right tabular-nums"></td></tr></tfoot>
+        <tfoot><tr class="font-bold *:px-2.5 *:py-1.5"><td>Total</td><td class="hidden sm:table-cell"></td><td id="net-pay-total" class="text-right tabular-nums"></td></tr></tfoot>
       </table>
     </section>
   </div>
-  <div id="leave" class="space-y-4" hidden>
-    <div class="grid items-start gap-4 md:grid-cols-2">
+  <div id="leave" class="page" hidden>
+    <div class="grid items-start gap-5 md:grid-cols-2">
       <section class="card">
-        <h2 class="mb-3 text-lg font-bold">Request leave</h2>
+        <div class="titled"><svg class="chip" data-tone="leave" aria-hidden="true"><use href="#i-leave"/></svg><h2>Request leave</h2></div>
         <form id="leave-form" class="grid gap-3">
           <label id="leave-employee" class="grid gap-1" hidden>Employee <select name="employeeId" required class="field"></select></label>
           <label class="grid gap-1">Type <select name="type" required class="field"></select></label>
@@ -208,54 +280,54 @@
         </form>
       </section>
       <section class="card">
-        <h2 class="text-lg font-bold">Waiting for approval</h2>
-        <p id="leave-none" class="py-3 text-muted" hidden>No leave is waiting for approval.</p>
-        <ul id="leave-pending" class="divide-y divide-line"></ul>
+        <div class="titled"><svg class="chip" data-tone="late" aria-hidden="true"><use href="#i-clock"/></svg><h2>Waiting for approval</h2></div>
+        <p id="leave-none" class="empty" hidden>No leave is waiting for approval.</p>
+        <ul id="leave-pending" class="grid gap-3"></ul>
       </section>
     </div>
     <section class="card">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="leave-year" class="text-lg font-bold" aria-live="polite"></h2>
+        <div class="titled"><svg class="chip" data-tone="total" aria-hidden="true"><use href="#i-month"/></svg><h2 id="leave-year" aria-live="polite"></h2></div>
         <div class="flex gap-2"><button type="button" id="leave-prev" class="btn">Previous year</button><button type="button" id="leave-next" class="btn">Next year</button></div>
       </div>
-      <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
+      <div class="overflow-x-auto"><table class="stack w-full text-left whitespace-nowrap">
         <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2"><th id="leave-name-column">Employee</th><th>Type</th><th>Dates</th><th>Working days</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody id="leave-rows" class="divide-y divide-line border-b border-line"></tbody>
       </table></div>
-      <p id="leave-empty" class="py-4" hidden>No decided leave this year.</p>
+      <p id="leave-empty" class="empty mt-3" hidden>No decided leave this year.</p>
     </section>
   </div>
-  <div id="requests" class="space-y-4" hidden>
-    <h2 class="text-lg font-bold">Change requests</h2>
-    <p id="requests-empty" class="card" hidden>No changes are waiting for approval.</p>
-    <div id="request-list" class="space-y-4"></div>
+  <div id="requests" class="page" hidden>
+    <h2 class="sr-only">Waiting for approval</h2>
+    <p id="requests-empty" class="empty" hidden>No changes are waiting for approval.</p>
+    <div id="request-list" class="grid items-start gap-5 md:grid-cols-2"></div>
   </div>
-  <div id="payroll" class="space-y-4" hidden>
-    <dl id="payroll-totals" class="grid grid-cols-2 gap-3 lg:grid-cols-5"></dl>
+  <div id="payroll" class="page" hidden>
+    <dl id="payroll-totals" class="grid grid-cols-2 gap-3 *:last:col-span-2 lg:grid-cols-5 lg:*:last:col-span-1"></dl>
     <section class="card">
       <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <h2 id="payroll-title" class="text-lg font-bold" aria-live="polite"></h2>
+        <div class="titled"><svg class="chip" data-tone="present" aria-hidden="true"><use href="#i-pay"/></svg><h2 id="payroll-title" aria-live="polite"></h2></div>
         <div class="flex flex-wrap items-end gap-3">
           <label class="grid gap-1 text-sm text-muted">Month <input type="month" id="payroll-month" required placeholder="YYYY-MM" class="field text-base"></label>
           <button type="button" id="payroll-create-all" class="btn-primary disabled:pointer-events-none disabled:opacity-50">Create missing payslips</button>
         </div>
       </div>
-      <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
+      <div class="overflow-x-auto"><table class="stack w-full text-left whitespace-nowrap">
         <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2">
           <th>Employee</th><th class="text-right">Monthly salary</th><th class="text-right">Base pay</th><th class="text-right">Additions</th>
           <th class="text-right">Deductions</th><th class="text-right">Net pay</th><th>Actions</th>
         </tr></thead>
         <tbody id="payroll-rows" class="divide-y divide-line border-b border-line"></tbody>
       </table></div>
-      <p id="payroll-empty" class="py-4" hidden>No employees yet. Add them on the Daily attendance page.</p>
+      <p id="payroll-empty" class="empty mt-3" hidden>No employees yet. Add them on the Daily attendance page.</p>
     </section>
   </div>
-  <div id="payslip" class="mx-auto max-w-2xl space-y-4" hidden>
+  <div id="payslip" class="page mx-auto max-w-2xl" hidden>
     <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
-      <a href="#payroll" class="link">&larr; Back to payroll</a>
+      <a href="#payroll" class="btn">&larr; Back to payroll</a>
       <button type="button" id="payslip-print" class="btn-primary">Print or save as PDF</button>
     </div>
-    <section class="card print:border-0">
+    <section class="card sm:p-8 print:p-0 print:shadow-none">
       <img src="icon.svg" alt="MACHAi" class="mb-3 size-12">
       <h2 class="text-xl font-bold">Payslip</h2>
       <p id="payslip-month" class="mb-3 text-muted"></p>
@@ -268,7 +340,7 @@
     </section>
   </div>
 </main>
-<dialog id="edit" class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+<dialog id="edit" class="dialog w-[min(420px,92vw)]">
   <form id="edit-form" class="grid gap-3">
     <h2 id="edit-name" class="text-lg font-bold wrap-anywhere"></h2>
     <label class="grid gap-1">Status <select name="status" class="field">
@@ -283,7 +355,7 @@
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="monthly-edit" class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+<dialog id="monthly-edit" class="dialog w-[min(420px,92vw)]">
   <form id="monthly-edit-form" class="grid gap-3">
     <h2 class="text-lg font-bold">Edit monthly information</h2>
     <label class="grid gap-1">Month <input type="month" name="month" required placeholder="YYYY-MM" class="field"></label>
@@ -293,7 +365,7 @@
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="monthly-cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="login"class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+<dialog id="login" class="dialog w-[min(420px,92vw)]">
   <form id="login-form" class="grid gap-3">
     <h2 id="login-name" class="text-lg font-bold wrap-anywhere"></h2>
     <label class="grid gap-1">Access <select name="role" class="field">
@@ -305,7 +377,7 @@
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="login-cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="schedule" class="m-auto w-[min(460px,94vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+<dialog id="schedule" class="dialog w-[min(480px,94vw)]">
   <form id="schedule-form" class="grid gap-3">
     <h2 id="schedule-name" class="text-lg font-bold wrap-anywhere"></h2>
     <label class="grid gap-1">Applies from <input name="from" type="date" required class="field"></label>
@@ -314,14 +386,14 @@
       <label class="grid gap-1">End <input name="end" type="time" required class="field"></label>
     </div>
     <label class="grid gap-1">Unpaid break (minutes) <input name="breakMinutes" type="number" min="0" max="1439" step="1" required class="field"></label>
-    <fieldset><legend class="mb-1">Working days</legend><div id="schedule-days" class="flex flex-wrap gap-x-4 gap-y-2"></div></fieldset>
+    <fieldset><legend class="mb-1">Working days</legend><div id="schedule-days" class="flex flex-wrap gap-2"></div></fieldset>
     <label class="flex items-start gap-2"><input name="recheck" type="checkbox" class="mt-1"> <span>Also update days already recorded from that date<span class="block text-sm text-muted">Marks them late or present again using this schedule. Late days you excused will be late again.</span></span></label>
     <p class="text-sm text-muted">Payslips already created change only when you press Recalculate tardiness.</p>
     <p id="schedule-error" role="alert" class="alert" hidden></p>
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="schedule-cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="salary" class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+<dialog id="salary" class="dialog w-[min(420px,92vw)]">
   <form id="salary-form" class="grid gap-3">
     <h2 id="salary-name" class="text-lg font-bold wrap-anywhere"></h2>
     <label class="grid gap-1">Monthly salary <input name="amount" type="number" min="0" max="999999999.99" step="0.01" required class="field"></label>
@@ -330,7 +402,7 @@
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="salary-cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="payslip-edit" class="m-auto w-[min(620px,94vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+<dialog id="payslip-edit" class="dialog w-[min(640px,94vw)]">
   <form id="payslip-form" class="grid gap-3">
     <h2 id="payslip-edit-name" class="text-lg font-bold wrap-anywhere"></h2>
     <label class="grid gap-1">Base pay <input id="payslip-base" type="number" min="0" max="999999999.99" step="0.01" required class="field"></label>
@@ -342,7 +414,7 @@
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="payslip-cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="password" class="m-auto w-[min(400px,92vw)] rounded-lg border border-line bg-white p-5 text-navy backdrop:bg-navy/50">
+<dialog id="password" class="dialog w-[min(420px,92vw)]">
   <form id="password-form" class="grid gap-3">
     <h2 class="text-lg font-bold">Change password</h2>
     <label class="grid gap-1">Current password <input name="current" type="password" required maxlength="200" autocomplete="current-password" class="field"></label>

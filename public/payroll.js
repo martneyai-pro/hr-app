@@ -1,5 +1,5 @@
 /** The Payroll and Payslip pages. Helpers come from app.js; amounts from the server are whole cents. */
-export function createPayroll({ $, api, attempt, button, el, formatDay, startLoad }) {
+export function createPayroll({ $, api, attempt, button, el, formatDay, person, primary, startLoad, tile }) {
   let current;
   let editing;
 
@@ -26,17 +26,15 @@ export function createPayroll({ $, api, attempt, button, el, formatDay, startLoa
     $('payroll-month').value = month;
     $('payroll-title').textContent = `Payroll, ${monthName(month)}`;
     $('payroll-totals').replaceChildren(...[
-      ['Payslips', totals.payslips], ['Base pay', money(totals.base, currency)],
-      ['Additions', money(totals.additions, currency)], ['Deductions', money(totals.deductions, currency)],
-      ['Total net pay', money(totals.net, currency)],
-    ].map(([label, value]) => el('div', { className: 'rounded-lg border border-line bg-white px-3.5 py-2.5' },
-      el('dt', { className: 'text-sm text-muted', textContent: label }),
-      el('dd', { className: 'text-xl font-semibold wrap-anywhere', textContent: value }))));
+      ['Payslips', totals.payslips, 'unrecorded'], ['Base pay', money(totals.base, currency), 'leave'],
+      ['Additions', money(totals.additions, currency), 'present'], ['Deductions', money(totals.deductions, currency), 'absent'],
+      ['Total net pay', money(totals.net, currency), 'total'],
+    ].map((args) => tile(...args)));
     $('payroll-create-all').disabled = missing().length === 0;
     $('payroll-empty').hidden = rows.length > 0;
     $('payroll-rows').replaceChildren(...rows.map((r) => {
       const p = r.payslip;
-      const actions = el('div', { className: 'flex gap-2' }, button(r.salary === null ? 'Set salary' : 'Salary', () => openSalary(r)));
+      const actions = el('div', { className: 'actions' }, button(r.salary === null ? 'Set salary' : 'Salary', () => openSalary(r)));
       if (p) {
         actions.append(
           button('Edit', () => openPayslip(r)),
@@ -44,11 +42,10 @@ export function createPayroll({ $, api, attempt, button, el, formatDay, startLoa
           button('Remove', () => confirm(`Remove the payslip for ${r.name}?`) && act('DELETE', `/payslips/${p.id}`)),
         );
       } else if (r.active && r.salary !== null) {
-        actions.append(button('Create payslip', () => act('POST', '/payslips', { employeeId: r.employeeId, month })));
+        actions.append(primary('Create payslip', () => act('POST', '/payslips', { employeeId: r.employeeId, month })));
       }
       return el('tr', { className: '*:px-2.5 *:py-2' },
-        el('td', {}, el('a', { href: `#employee-${r.employeeId}`, className: 'link', textContent: r.name }),
-          el('div', { className: 'text-sm text-muted', textContent: r.department })),
+        el('td', {}, person(r.employeeId, r.name, r.department)),
         amount(r.salary), amount(p?.base), amount(p?.additions), amount(p?.deductions), amount(p?.net), el('td', {}, actions));
     }));
   }

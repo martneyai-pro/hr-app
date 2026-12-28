@@ -1,3 +1,5 @@
+import { createHero } from './hero.js';
+import { createLanding } from './landing.js';
 import { createLeave } from './leave.js';
 import { createPayroll } from './payroll.js';
 import { tableView } from './table.js';
@@ -42,11 +44,12 @@ async function api(method, path, body) {
   if (!res.ok) throw new Error(data.error);
   return data;
 }
-async function attempt(action, errorBox = $('error')) {
-  errorBox.hidden = true;
+async function attempt(action, dialogError) {
+  for (const box of [$('error'), $('sign-in-error'), dialogError]) if (box) box.hidden = true;
   try {
     await action();
   } catch (err) {
+    const errorBox = dialogError ?? $($('sign-in').hidden ? 'error' : 'sign-in-error');
     errorBox.textContent = err.message;
     errorBox.hidden = false;
   }
@@ -62,7 +65,36 @@ const act = (method, path, body) => attempt(async () => {
   await api(method, path, body);
   await load(current.date);
 });
-const button = (label, onclick) => el('button', { type: 'button', className: 'btn', textContent: label, onclick });
+const button = (label, onclick) => el('button', {
+  type: 'button', textContent: label, onclick,
+  className: /^(Remove|Decline|Cancel leave|Cancel request)$/.test(label) ? 'btn btn-danger' : 'btn',
+});
+const primary = (label, onclick) => Object.assign(button(label, onclick), { className: 'btn-primary' });
+// A round badge with someone's initials; the same name always gets the same color.
+function avatar(name) {
+  const words = name.trim().split(/\s+/);
+  const initials = [words[0], words.length > 1 ? words.at(-1) : ''].map((word) => [...word][0] ?? '').join('').toUpperCase();
+  const node = el('span', { className: 'avatar', ariaHidden: 'true', textContent: initials });
+  node.dataset.color = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 6;
+  return node;
+}
+const person = (id, name, about = '') => el('div', { className: 'flex items-center gap-3' }, avatar(name),
+  el('div', { className: 'min-w-0' }, el('a', { href: `#employee-${id}`, className: 'link inline-block min-w-28 font-semibold whitespace-normal', textContent: name }),
+    el('div', { className: 'text-sm text-muted', textContent: about })));
+// A colored number box; the tone is a status, or one of the same colors for money.
+function tile(label, value, tone) {
+  const node = el('div', { className: 'tile' }, el('dt', { textContent: label }), el('dd', { textContent: value }));
+  node.dataset.tone = tone;
+  return node;
+}
+// On phones a table row becomes a card, and each cell shows its column name (see .stack in styles.css).
+const labelCells = new MutationObserver((changes) => {
+  for (const row of changes.flatMap((change) => [...change.addedNodes])) {
+    const columns = [...row.closest('table').tHead.rows[0].cells].filter((th) => !th.hidden);
+    [...row.cells].forEach((cell, i) => { cell.dataset.label = (columns[i].querySelector('button') ?? columns[i]).firstChild.textContent; });
+  }
+});
+for (const table of document.querySelectorAll('.stack')) labelCells.observe(table.tBodies[0], { childList: true });
 
 function showSignIn() {
   user = null;
@@ -79,6 +111,9 @@ function showSignIn() {
   $('net-pay').replaceChildren();
   $('tardiness-total').textContent = $('net-pay-total').textContent = '';
   $('summary').replaceChildren();
+  $('my-day').replaceChildren();
+  $('who').replaceChildren();
+  hero.clear();
   $('account').hidden = $('content').hidden = $('profile').hidden = true;
   $('nav').hidden = $('details').hidden = $('requests').hidden = true;
   $('payroll').hidden = $('payslip').hidden = $('leave').hidden = true;
@@ -88,6 +123,7 @@ function showSignIn() {
   payroll.clear();
   leave.clear();
   $('details-form').reset();
+  $('app-header').hidden = $('app').hidden = true;
   $('sign-in').hidden = false;
   $('setup-hint').hidden = !setup;
   $('sign-in-title').textContent = $('sign-in-button').textContent = setup ? 'Create account' : 'Sign in';
@@ -95,6 +131,7 @@ function showSignIn() {
   $('setup-code').hidden = code.disabled = !(setup && needsCode);
   password.autocomplete = setup ? 'new-password' : 'current-password';
   password.minLength = setup ? 8 : 0;
+  landing.open();
 }
 async function start() {
   const session = await api('GET', '/session');
@@ -103,13 +140,13 @@ async function start() {
   if (!session.user) return showSignIn();
   user = session.user;
   const isHr = user.role === 'hr';
-  $('who').textContent = `${user.name ?? user.email} (${isHr ? 'HR/Admin' : 'Employee'})`;
-  $('summary').hidden = $('info-form').hidden = $('monthly-form').hidden = $('add-employee').hidden = !isHr;
+  $('who').replaceChildren(avatar(user.name ?? user.email), `${user.name ?? user.email} (${isHr ? 'HR/Admin' : 'Employee'})`);
+  $('summary').hidden = $('info-add').hidden = $('monthly-add').hidden = $('actions-column').hidden = $('add-employee').hidden = !isHr;
   $('table-tools').hidden = $('pager').hidden = !isHr;
   $('list-title').textContent = isHr ? 'Employee list' : 'My attendance';
   $('nav').querySelector('[data-page=details]').hidden = !user.employeeId;
   $('nav').querySelector('[data-page=payroll]').hidden = !isHr;
-  showRequestCount(null);
+  showRequestCount(isHr ? 0 : null);
   showLeaveCount(null);
   await route();
 }
@@ -136,13 +173,32 @@ async function route() {
   }
   if (!user || location.hash !== hash) return; // signed out or moved on meanwhile
   $('sign-in').hidden = true;
+  $('app-header').hidden = $('app').hidden = false;
   $('account').hidden = $('nav').hidden = false;
   for (const name of Object.keys(loaders)) $(name).hidden = name !== page;
   $('date-label').hidden = page !== 'content';
+  introduce(page);
+  scrollTo(0, 0);
   for (const link of $('nav').children) {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+}
+// The title and the cat's words for each page. The daily page's words come from render().
+function introduce(page) {
+  const waiting = (count) => count ? `${count} waiting for you!` : 'All caught up!';
+  const isHr = user.role === 'hr';
+  const [title, about, says] = {
+    content: [],
+    profile: ['Employee page', 'Schedule, personal details and attendance.', 'Nice to see you!'],
+    details: ['My details', 'Your contact information and your pay.', 'All about you!'],
+    leave: ['Leave', 'Ask for time off and see where each request stands.', isHr ? waiting($('leave-pending').children.length) : 'Time to recharge?'],
+    requests: ['Change requests', 'Approve or decline the changes employees asked for.', waiting($('request-list').children.length)],
+    payroll: ['Payroll', 'Salaries and payslips, month by month.', 'Payday is a good day!'],
+    payslip: ['Payslip', 'Ready to print or save as PDF.', 'Looks good to me!'],
+  }[page];
+  hero.title(title, about ?? '', user.name);
+  if (says) hero.say(says);
 }
 async function loadProfile(employeeId, month) {
   const id = ++loadId;
@@ -152,16 +208,16 @@ async function loadProfile(employeeId, month) {
   renderProfile();
 }
 const badge = (status) =>
-  el('span', { className: `rounded px-2 py-0.5 text-sm ${STATUS_CLASS[status]}`, textContent: LABELS[status] });
+  el('span', { className: `badge ${STATUS_CLASS[status]}`, textContent: LABELS[status] });
 const fact = (label, value) => el('div', {},
   el('dt', { className: 'text-sm text-muted', textContent: label }),
-  el('dd', { className: 'wrap-anywhere', textContent: value }));
+  el('dd', { className: 'font-semibold wrap-anywhere', textContent: value }));
 const formatDay = (date, options) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', ...options });
 
 function renderProfile() {
   const { employee, month, thisMonth, summary, attendance } = profile;
-  $('profile-name').textContent = employee.name;
+  $('profile-name').replaceChildren(avatar(employee.name), employee.name);
   $('profile-personal-empty').hidden = Boolean(profile.details);
   $('profile-personal').replaceChildren(...(profile.details ? detailFacts(profile.details) : []));
   $('profile-details').replaceChildren(
@@ -170,7 +226,7 @@ function renderProfile() {
   renderSchedules();
   $('profile-month').textContent = `Attendance, ${formatDay(`${month}-01`, { month: 'long', year: 'numeric' })}`;
   $('month-next').disabled = month >= thisMonth;
-  $('profile-summary').replaceChildren(...Object.entries(summary).map(([key, count]) => fact(LABELS[key], count)));
+  $('profile-summary').replaceChildren(...Object.entries(summary).map(([key, count]) => tile(LABELS[key], count, key)));
   $('profile-empty').hidden = attendance.length > 0;
   $('profile-rows').replaceChildren(...attendance.map((r) => el('tr', { className: '*:px-2.5 *:py-2' },
     el('td', { textContent: formatDay(r.date, { weekday: 'short', day: 'numeric', month: 'short' }) }),
@@ -184,7 +240,7 @@ function renderProfile() {
 const WEEK = ['1', '2', '3', '4', '5', '6', '0']; // Monday first; 0 is Sunday
 // 2026-03-01 is a Sunday.
 const dayName = (digit) => formatDay(`2026-03-0${Number(digit) + 1}`, { weekday: 'short' });
-$('schedule-days').append(...WEEK.map((digit) => el('label', { className: 'flex items-center gap-1.5' },
+$('schedule-days').append(...WEEK.map((digit) => el('label', { className: 'day' },
   el('input', { type: 'checkbox', name: 'days', value: digit }), dayName(digit))));
 
 function renderSchedules() {
@@ -194,7 +250,7 @@ function renderSchedules() {
   $('schedule-set').hidden = !isHr;
   $('profile-schedules').replaceChildren(...schedules.map((s) => {
     const from = formatDay(s.from, { day: 'numeric', month: 'short', year: 'numeric' });
-    const row = el('li', { className: 'flex flex-wrap items-center gap-x-3 gap-y-1' },
+    const row = el('li', { className: 'note flex flex-wrap items-center gap-x-3 gap-y-1' },
       el('span', { className: s === now ? 'font-semibold' : 'text-muted',
         textContent: `${s.start}\u2013${s.end}, ${s.breakMinutes} min break, ${WEEK.filter((d) => s.days.includes(d)).map(dayName).join(' ')}` }),
       el('span', { className: 'text-sm text-muted', textContent: `from ${from}${s === now ? ' (current)' : ''}` }));
@@ -207,7 +263,7 @@ function renderSchedules() {
     return row;
   }));
   if (!now) {
-    $('profile-schedules').append(el('li', { className: 'text-muted', textContent: `Default: late after ${defaultStart}, every day.` }));
+    $('profile-schedules').append(el('li', { className: 'note', textContent: `Default: late after ${defaultStart}, every day.` }));
   }
 }
 $('schedule-set').onclick = () => {
@@ -239,9 +295,11 @@ $('schedule-form').onsubmit = (e) => {
 };
 // Call before loading; the result tells whether that load is still the latest one.
 const startLoad = () => { const id = ++loadId; return () => id === loadId; };
-const showLeaveCount = (count) => { $('leave-count').textContent = count ? ` (${count})` : ''; }; // HR/Admin only
-const payroll = createPayroll({ $, api, attempt, button, el, formatDay, startLoad });
-const leave = createLeave({ $, api, attempt, button, el, formatDay, getUser: () => user, showCount: showLeaveCount, startLoad });
+const showLeaveCount = (count) => { $('leave-count').textContent = count || ''; }; // HR/Admin only
+const landing = createLanding($);
+const hero = createHero($);
+const payroll = createPayroll({ $, api, attempt, button, el, formatDay, person, primary, startLoad, tile });
+const leave = createLeave({ $, api, attempt, button, el, formatDay, getUser: () => user, person, primary, showCount: showLeaveCount, startLoad });
 function changeMonth(step) {
   const d = new Date(`${profile.month}-01T00:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() + step);
@@ -281,9 +339,14 @@ function renderNetPay({ year, thisYear, currency, months }) {
   payYear = Number(year);
   $('net-pay-title').textContent = `My net salary, ${year}`;
   $('year-next').disabled = year >= thisYear;
-  $('net-pay').replaceChildren(...months.map(({ month, net }) => el('tr', { className: '*:px-2.5 *:py-1.5' },
-    el('td', { textContent: formatDay(`${month}-01`, { month: 'long' }) }),
-    el('td', { className: `text-right tabular-nums ${net === null ? 'text-muted' : ''}`, textContent: net === null ? 'No payslip' : payroll.money(net) }))));
+  const most = Math.max(...months.map(({ net }) => net ?? 0), 1);
+  $('net-pay').replaceChildren(...months.map(({ month, net }) => {
+    const bar = el('div', { className: 'pay-bar' });
+    bar.style.width = `${(Math.max(net ?? 0, 0) / most) * 100}%`;
+    return el('tr', { className: '*:px-2.5 *:py-1.5' },
+    el('td', { textContent: formatDay(`${month}-01`, { month: 'long' }) }), el('td', { className: 'hidden sm:table-cell' }, bar),
+    el('td', { className: `text-right tabular-nums ${net === null ? 'text-muted' : ''}`, textContent: net === null ? 'No payslip' : payroll.money(net) }));
+  }));
   $('net-pay-total').textContent = payroll.money(months.reduce((total, { net }) => total + (net ?? 0), 0), currency);
 }
 // Loads only the pay, so a details form being filled in is left alone.
@@ -332,7 +395,7 @@ $('details-form').onsubmit = (e) => {
 
 function showRequestCount(count) {
   $('nav').querySelector('[data-page=requests]').hidden = count == null; // HR/Admin only
-  $('request-count').textContent = count ? ` (${count})` : '';
+  $('request-count').textContent = count || '';
 }
 async function loadRequests() {
   const id = ++loadId;
@@ -349,14 +412,11 @@ async function loadRequests() {
         if (user) await loadRequests(); // also shows when someone else decided first
       }
     });
-    const approve = button('Approve', () => decide(true));
-    approve.className = 'btn-primary';
     return el('section', { className: 'card' },
-      el('h3', { className: 'font-bold' }, el('a', { href: `#employee-${r.employeeId}`, className: 'link', textContent: r.name })),
-      el('p', { className: 'mb-3 text-sm text-muted', textContent: `Sent ${r.createdAt}` }),
+      el('h3', { className: 'mb-4' }, person(r.employeeId, r.name, `Sent ${r.createdAt}`)),
       changeList(r.details, r.data),
       el('label', { className: 'mt-4 mb-3 grid max-w-md gap-1' }, 'Reason if declining (optional, the employee sees it)', reason),
-      el('div', { className: 'flex gap-2' }, approve, button('Decline', () => decide(false))));
+      el('div', { className: 'flex gap-2' }, primary('Approve', () => decide(true)), button('Decline', () => decide(false))));
   }));
 }
 
@@ -379,34 +439,48 @@ function renderTable() {
   $('page-prev').disabled = view.page === 1;
   $('page-next').disabled = view.page === view.pages;
   $('rows').replaceChildren(...view.rows.map((r) => {
-    const actions = el('div', { className: 'flex gap-2' });
+    const actions = el('div', { className: 'actions' });
     const employeeId = r.employeeId;
-    if (date === today && !r.status) actions.append(button('Check in', () => act('POST', '/attendance/check-in', { employeeId })));
+    if (date === today && !r.status) actions.append(primary('Check in', () => act('POST', '/attendance/check-in', { employeeId })));
     if (date === today && r.checkIn && !r.checkOut) actions.append(button('Check out', () => act('POST', '/attendance/check-out', { employeeId })));
     if (isHr) actions.append(button('Edit', () => openEdit(r)), button('Login', () => openLogin(r)));
     const status = r.status ?? 'unrecorded';
     return el('tr', { className: '*:px-2.5 *:py-2' },
-      el('td', {}, el('a', { href: `#employee-${employeeId}`, className: 'link', textContent: r.name }),
-        el('div', { className: 'text-sm text-muted', textContent: r.position })),
+      el('td', {}, person(employeeId, r.name, r.position)),
       el('td', { textContent: r.department || '–' }),
       el('td', {}, badge(status)),
       el('td', { textContent: r.checkIn ?? '–' }),
       el('td', { textContent: r.checkOut ?? '–' }),
       el('td', { className: 'min-w-32 whitespace-normal wrap-anywhere', textContent: r.note }),
-      el('td', {}, actions));
+      ...(isHr ? [el('td', {}, actions)] : [])); // employees use the big button in renderMyDay
   }));
 }
-// Words appear one by one. Only redrawn for a new verse, so other updates do not replay it.
-function renderVerse() {
-  const { verse, today } = current;
-  if ($('verse-reference').textContent === verse.reference) return;
-  $('verse').dataset.weekday = new Date(`${today}T00:00:00Z`).getUTCDay(); // picks the colors
-  $('verse-reference').textContent = verse.reference;
-  $('verse-text').replaceChildren(...verse.text.split(' ').flatMap((word, i, words) => {
-    const span = el('span', { className: 'verse-word', textContent: word });
-    span.style.animationDelay = `${i * Math.min(60, 1500 / words.length)}ms`; // long verses go faster
-    return [span, ' '];
-  }));
+// One big button for the signed-in person's own check-in and check-out, today only.
+function renderMyDay() {
+  const { date, today, attendance, summary } = current;
+  const row = attendance.find((r) => r.employeeId === user.employeeId);
+  const step = (path, cheer) => () => attempt(async () => {
+    await api('POST', `/attendance/${path}`, { employeeId: user.employeeId });
+    await load(current.date);
+    hero.cheer(cheer);
+  });
+  let [title, about, says, action] = ['', '', 'Hello there!'];
+  if (!row) says = 'Hello there!';
+  else if (!row.status) {
+    [title, about, says] = ['Ready to start?', 'You have not checked in yet today.', 'Ready when you are!'];
+    action = primary('Check in', step('check-in', 'Yay, you’re in!'));
+  } else if (row.checkIn && !row.checkOut) {
+    [title, about, says] = ['You’re checked in', `Since ${row.checkIn}. Check out when you finish for the day.`, 'Have a great day!'];
+    action = primary('Check out', step('check-out', 'Nice work today!'));
+  } else if (row.checkOut) [title, about, says] = ['All done for today', `${row.checkIn ?? '–'} to ${row.checkOut}. Enjoy your time off!`, 'Nice work today!'];
+  else if (row.status === 'leave') [title, about, says] = ['You’re on leave today', 'Rest well and enjoy your day.', 'Enjoy your day off!'];
+  else [title, about] = [`Marked ${LABELS[row.status].toLowerCase()} today`, 'If this is wrong, please tell HR/Admin.'];
+  $('my-day').hidden = date !== today || !row;
+  $('my-day').replaceChildren(el('div', {}, el('h2', { className: 'text-2xl font-extrabold', textContent: title }), el('p', { textContent: about })), ...(action ? [action] : []));
+  if (summary) {
+    says = !summary.total ? 'Let’s add your team!' : summary.unrecorded ? `${summary.unrecorded} not recorded yet` : 'Everyone is recorded!';
+  } else if (date !== today) says = 'Let’s look back!';
+  hero.say(says);
 }
 // The signed-in person's own late days, one tick each. Hidden for logins without an employee.
 function renderTardiness() {
@@ -418,8 +492,8 @@ function renderTardiness() {
   $('tardiness-total').textContent = days.length
     ? `Late ${days.length} ${days.length === 1 ? 'time' : 'times'}, ${minutes} min` : 'Not late this month.';
   $('tardiness').replaceChildren(...days.map((d) => el('li', {
-    className: `rounded px-2 py-0.5 text-sm whitespace-nowrap ${STATUS_CLASS.late}`,
-    textContent: `\u2713 ${formatDay(d.date, { month: 'short', day: 'numeric' })}${d.minutes ? `, ${d.minutes} min` : ''}`,
+    className: `badge ${STATUS_CLASS.late}`,
+    textContent: `${formatDay(d.date, { month: 'short', day: 'numeric' })}${d.minutes ? `, ${d.minutes} min` : ''}`,
   })));
 }
 function render() {
@@ -428,29 +502,27 @@ function render() {
   $('date').value = date;
   showRequestCount(current.pendingRequests);
   showLeaveCount(current.pendingLeave);
-  renderVerse();
   $('summary').replaceChildren(...Object.entries(summary ? LABELS : {}).map(([key, label]) =>
-    el('div', { className: 'rounded-lg border border-line bg-white px-3.5 py-2.5' },
-      el('dt', { className: 'text-sm text-muted', textContent: label }),
-      el('dd', { className: 'text-2xl font-semibold', textContent: summary[key] }))));
+    tile(label, summary[key], key)));
+  renderMyDay();
   renderTable();
-  $('info').replaceChildren(...(info.length ? info.map((i) => el('li', { className: 'py-2 wrap-anywhere' },
+  $('info').replaceChildren(...(info.length ? info.map((i) => el('li', { className: 'note bg-amber-100 wrap-anywhere' },
     el('strong', { textContent: i.title }), el('p', { className: 'my-1 whitespace-pre-wrap', textContent: i.body }),
     ...(isHr ? [button('Remove', () => confirm(`Remove "${i.title}"?`) && act('DELETE', `/daily-info/${i.id}`))] : [])))
-    : [el('li', { className: 'py-2', textContent: 'Nothing posted for this day.' })]));
+    : [el('li', { className: 'empty', textContent: 'Nothing posted for this day.' })]));
   $('monthly-month').textContent = `Shown every day of ${formatDay(date, { month: 'long', year: 'numeric' })}`;
-  $('monthly').replaceChildren(...(monthly.length ? monthly.map((i) => el('li', { className: 'py-2 wrap-anywhere' },
+  $('monthly').replaceChildren(...(monthly.length ? monthly.map((i) => el('li', { className: 'note bg-sky-100 wrap-anywhere' },
     el('strong', { textContent: i.title }), el('p', { className: 'my-1 whitespace-pre-wrap', textContent: i.body }),
     ...(isHr ? [el('div', { className: 'flex gap-2' }, button('Edit', () => openMonthlyEdit(i)),
       button('Remove', () => confirm(`Remove "${i.title}"?`) && act('DELETE', `/monthly-info/${i.id}`)))] : [])))
-    : [el('li', { className: 'py-2', textContent: 'Nothing posted for this month.' })]));
+    : [el('li', { className: 'empty', textContent: 'Nothing posted for this month.' })]));
   renderTardiness();
   $('birthdays-title').textContent = `${formatDay(date, { month: 'long' })} birthdays`;
   // 2000 is a leap year, so 29 February is always a valid date here.
-  $('birthdays').replaceChildren(...(birthdays.length ? birthdays.map((b) => el('li', { className: 'flex justify-between gap-3 py-2' },
-    el('span', { className: 'wrap-anywhere', textContent: b.name }),
+  $('birthdays').replaceChildren(...(birthdays.length ? birthdays.map((b) => el('li', { className: 'flex items-center gap-3' }, avatar(b.name),
+    el('span', { className: 'grow font-semibold wrap-anywhere', textContent: b.name }),
     el('span', { className: 'whitespace-nowrap text-muted', textContent: formatDay(`2000-${b.day}`, { day: 'numeric', month: 'long' }) })))
-    : [el('li', { className: 'py-2', textContent: 'No birthdays this month.' })]));
+    : [el('li', { className: 'empty', textContent: 'No birthdays this month.' })]));
 }
 
 function updateTable(changes) {
@@ -590,7 +662,12 @@ $('password-form').onsubmit = (e) => {
 $('sign-in-form').onsubmit = (e) => {
   e.preventDefault();
   attempt(async () => {
-    await api('POST', setup ? '/setup' : '/login', Object.fromEntries(new FormData(e.target)));
+    try {
+      await api('POST', setup ? '/setup' : '/login', Object.fromEntries(new FormData(e.target)));
+    } catch (err) {
+      landing.oops();
+      throw err;
+    }
     e.target.reset();
     await start();
   });

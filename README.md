@@ -27,11 +27,8 @@ month. HR/Admin adds, edits and removes them; employees can read them. To post f
 month, first pick any date in it. The card also lists that month's birthdays, taken from
 **My details** of active employees. Everyone signed in sees the name and day, not the year.
 
-It also counts the signed-in person's own tardiness that month, with a tick for every late day and
+It also counts the signed-in person's own tardiness that month, with a label for every late day and
 its minutes. Nobody sees anyone else's there; HR/Admin finds it on each employee's page.
-
-The daily page shows a Bible verse that changes every day, taken in turn from the list in
-`src/verses.js`. It is shown in English (King James Version); the list also keeps the Tagalog text.
 
 Employees fill in **My details** (phone, birth date, address, civil status, emergency
 contact) and can save it once. Later changes wait under **Change requests** until

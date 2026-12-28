@@ -4,7 +4,6 @@ import { createLimiter, createSessions, hashPassword, sameSecret, verifyPassword
 import { addLeaveRoutes } from './leave.js';
 import { addPayrollRoutes } from './payroll.js';
 import { addScheduleRoutes, createSchedules } from './schedule.js';
-import { verseFor } from './verses.js';
 
 const STATUSES = ['present', 'late', 'absent', 'leave'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -336,7 +335,7 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
     res.json({ date, today, summary: isHr ? summary : null, attendance, info, monthly, birthdays,
       // Only ever the signed-in person's own, HR/Admin included.
       tardiness: req.user.employeeId ? tardinessOf(req.user.employeeId, date.slice(0, 7)) : null,
-      verse: verseFor(today), pendingRequests: isHr ? pendingCount() : null,
+      pendingRequests: isHr ? pendingCount() : null,
       pendingLeave: isHr ? leave.pendingCount() : null });
   });
 

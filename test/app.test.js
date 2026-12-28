@@ -223,18 +223,6 @@ test('an employee page shows one month, to HR and that employee only', async () 
   assert.equal((await call('GET', '/employees/99999')).status, 404);
 });
 
-test('the verse stays the same all day and changes the next day', async () => {
-  const verse = async (query = '') => (await call('GET', `/daily${query}`)).body.verse;
-  at('00:00');
-  const first = await verse();
-  assert.ok(first.reference && first.text);
-  at('23:59');
-  assert.deepEqual(await verse(), first);
-  assert.deepEqual(await verse('?date=2026-01-15'), first); // always today's, whichever day is open
-  clock = new Date('2026-03-03T00:00:00');
-  assert.notDeepEqual(await verse(), first);
-});
-
 const DETAILS = {
   phone: '0917 123 4567', birthDate: '1995-05-20', address: '1 Sample Street', civilStatus: 'Single',
   emergencyName: 'Sample Contact', emergencyPhone: '+63 917 765 4321',

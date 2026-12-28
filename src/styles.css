@@ -11,7 +11,7 @@
   --color-navy: #10142b;
   --color-muted: #596078;
   --color-line: #dadeeb;
-  --color-surface: #f5f6fc;
+  --color-surface: #edf0ff;
 }
 
 @layer base {
@@ -20,36 +20,149 @@
 
 /* Shared by many elements; everything else is styled with utilities in the page. */
 @layer components {
-  .card { @apply rounded-lg border border-line bg-white p-4; }
-  .field { @apply w-full rounded-md border border-slate-400 bg-white px-2.5 py-1.5 text-navy disabled:bg-slate-100 disabled:text-slate-500; }
-  .btn { @apply cursor-pointer rounded-md border border-slate-400 bg-white px-2.5 py-1.5 hover:border-brand hover:text-brand; }
-  .btn-primary { @apply cursor-pointer rounded-md border border-brand bg-brand px-2.5 py-1.5 font-semibold text-white hover:border-brand-dark hover:bg-brand-dark; }
+  .card { @apply rounded-3xl bg-white p-5 shadow-sm sm:p-6; }
+  .field { @apply min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-navy disabled:bg-slate-100 disabled:text-slate-500; }
+  .btn, .btn-primary, .btn-sky { @apply inline-block min-h-10 cursor-pointer rounded-full border px-4 py-1.5 font-semibold; }
+  .btn { @apply border-brand-light bg-white text-brand hover:border-brand hover:bg-surface; }
+  .actions { @apply flex min-w-44 flex-wrap gap-2; }
+  .stack .btn, .stack .btn-primary { @apply px-3; }
+  .btn-danger { @apply border-red-300 text-red-800 hover:border-red-700 hover:bg-red-50; }
+  .btn-primary { @apply border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark; }
+  .btn-sky { @apply border-white/50 text-white hover:bg-white hover:text-navy focus-visible:outline-white; }
   .link { @apply text-brand underline hover:text-brand-dark; }
-  .alert { @apply rounded-md bg-red-100 px-3.5 py-2.5 text-red-900; }
+  .alert { @apply rounded-2xl bg-red-100 px-4 py-3 text-red-900; }
+
+  .page { scroll-margin-top: 100vh; /* a link to #leave opens the page at its top */ @apply grid grid-cols-[minmax(0,1fr)] gap-5; }
+  .titled { @apply mb-4 flex items-center gap-3; }
+  .flex > .titled { @apply mb-0; }
+  .titled h2 { @apply text-xl leading-tight font-extrabold; }
+  /* Status colors, used wherever that status or kind of number shows up. */
+  .chip, .tile { @apply bg-slate-200 text-navy; }
+  :is(.chip, .tile)[data-tone="total"] { @apply bg-brand text-white; }
+  :is(.chip, .tile)[data-tone="present"] { background: #b4eecb; }
+  :is(.chip, .tile)[data-tone="late"] { background: #ffd95c; }
+  :is(.chip, .tile)[data-tone="absent"] { background: #ffc4bc; }
+  :is(.chip, .tile)[data-tone="leave"] { background: #b3dfff; }
+  :is(.chip, .tile)[data-tone="unrecorded"] { background: #d5dcfb; }
+  .chip { @apply size-10 shrink-0 rounded-2xl p-2; }
+  .chip, .tabs svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tile { @apply rounded-3xl px-4 py-3; }
+  .tile dt { @apply text-sm font-semibold; }
+  .tile dd { @apply text-2xl font-extrabold tabular-nums wrap-anywhere; }
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-sm font-semibold whitespace-nowrap; }
+  .badge::before { content: ''; @apply size-2 rounded-full bg-current; }
+  .avatar { @apply grid size-10 shrink-0 place-items-center rounded-full bg-[#ffd95c] text-sm font-bold text-navy; }
+  .avatar[data-color="1"] { background: #b4eecb; }
+  .avatar[data-color="2"] { background: #ffc4bc; }
+  .avatar[data-color="3"] { background: #b3dfff; }
+  .avatar[data-color="4"] { background: #c9d2ff; }
+  .avatar[data-color="5"] { background: #ffcf9e; }
+  .note { @apply rounded-2xl p-4; }
+  .note:not([class*="bg-"]) { @apply bg-surface; }
+  .empty { @apply flex items-center gap-3 rounded-2xl bg-surface p-4 text-muted; }
+  .empty::before { content: ''; background: url("/icon.svg") center / contain no-repeat; @apply size-10 shrink-0; }
+  .composer { @apply mt-4; }
+  .composer summary { @apply w-fit cursor-pointer rounded-full border border-brand-light px-4 py-1.5 font-semibold text-brand marker:content-['+_'] hover:border-brand hover:bg-surface; }
+  .composer[open] summary { @apply mb-3 marker:content-['–_']; }
+  .day { @apply cursor-pointer rounded-full border border-slate-400 px-3.5 py-1.5 font-semibold has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-1 has-focus-visible:outline-brand; }
+  .day input { @apply sr-only; }
+  .pay-bar { @apply h-3 rounded-full bg-brand; }
+  .my-day { @apply flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5 text-navy sm:p-6; background: #ffd95c; }
+  .my-day .btn-primary { @apply min-h-14 px-10 text-xl; }
+  .dialog { @apply m-auto rounded-3xl bg-white p-6 text-navy shadow-2xl backdrop:bg-navy/60; }
+
+  /* Tables on phones and narrow windows: each row is a card, and the sortable headings become buttons above. */
+  @media (width < 60rem) {
+    .stack { @apply block; }
+    .stack tbody { @apply mt-3 grid gap-3 border-0 sm:grid-cols-2; }
+    .stack thead { @apply hidden; }
+    .stack thead:has([data-sort]) { @apply block; }
+    .stack thead tr { @apply flex flex-wrap items-center border-0; }
+    .stack thead tr::before { content: "Sort by"; @apply w-full px-2.5; }
+    .stack thead th:not([data-sort]) { @apply hidden; }
+    .stack tbody tr { @apply block rounded-2xl border border-line p-3; }
+    .stack td { @apply flex justify-between gap-4 whitespace-normal; }
+    .stack td::before { content: attr(data-label); @apply shrink-0 text-sm font-normal text-muted; }
+    .stack td:first-child { @apply font-semibold; }
+    .stack td:first-child:has(.avatar)::before, .stack td:empty { @apply hidden; }
+    .actions { @apply justify-end; }
+  }
 }
 
-/* Bible verse banner: one color pair per weekday (0 is Sunday), all dark enough for white text. */
-.verse {
-  --from: #1a35c4; --to: #6d28d9;
-  @apply relative overflow-hidden rounded-lg px-4 py-3 pr-16 text-white sm:pr-24;
-  background: linear-gradient(120deg, var(--from), var(--to), var(--from)) 0 0 / 200% 100%;
-}
-.verse[data-weekday="0"] { --from: #9a3412; --to: #be123c; }
-.verse[data-weekday="2"] { --from: #0f766e; --to: #1d4ed8; }
-.verse[data-weekday="3"] { --from: #7e22ce; --to: #be185d; }
-.verse[data-weekday="4"] { --from: #166534; --to: #0f766e; }
-.verse[data-weekday="5"] { --from: #b91c1c; --to: #7e22ce; }
-.verse[data-weekday="6"] { --from: #0369a1; --to: #4338ca; }
-.verse-sun { @apply absolute -top-4 -right-5 size-20 text-amber-300 sm:-top-3 sm:-right-3 sm:size-24; }
-.verse-rays { transform-origin: 50px 50px; }
-.verse-word { display: inline-block; }
+@keyframes rise { from { opacity: 0; transform: translateY(0.5em); } }
 
-/* People who ask their device for less motion get the same banner, standing still. */
+/* Landing page, and the top of the other pages (.hero): the sign-in form with the logo's cat behind it. The sky follows the time of day; white text fits all. */
+:root { --sky: #2446f5; --far: #1a35c4; --near: #142a94; --sun: #ffc83d; }
+:root[data-time="day"] { --sky: #0b62c4; --far: #094f9f; --near: #0a3a78; --sun: #ffd95c; }
+:root[data-time="evening"] { --sky: #b8323f; --far: #8d2445; --near: #5c1c45; --sun: #ffb03a; }
+:root[data-time="night"] { --sky: #10142b; --far: #1b2350; --near: #26327a; --sun: #f5cf7a; }
+.landing {
+  @apply relative isolate grid min-h-svh grid-rows-[auto_1fr] overflow-hidden px-4 pt-5 pb-10 text-white sm:px-8;
+  background: var(--sky);
+}
+.landing-hills { @apply absolute inset-x-0 bottom-0 -z-10 h-2/5 w-full; }
+.landing-cloud { @apply absolute -z-10 hidden w-56 fill-white/20 lg:block; }
+.landing-stars { @apply absolute inset-x-0 top-0 -z-10 hidden h-3/5 w-full fill-white; }
+:root[data-time="night"] .landing-stars { @apply block; }
+
+/* The same scene behind each page's title. The cat holds on to the tabs below it. */
+.hero { @apply relative isolate text-white; }
+.hero-sky { @apply absolute inset-x-0 top-0 bottom-8 -z-10 overflow-hidden; background: var(--sky); }
+.hero-sky > * { z-index: 0; }
+.hero .field { @apply border-transparent; }
+.hero-cat-side { @apply flex shrink-0 items-start gap-4 sm:mr-6; }
+.cat-says.hero-says { @apply mx-0 mb-0 hidden sm:mt-2 sm:block; }
+.cat-says.hero-says::after { @apply top-1/2 -right-1.5 bottom-auto left-auto translate-x-0 -translate-y-1/2; }
+.cat-says.hero-says:empty { @apply hidden; }
+.hero-cat { @apply relative w-20 cursor-pointer sm:w-40; }
+.hero-cat::before { content: ''; @apply absolute top-1/2 left-1/2 -z-10 aspect-square w-[125%] -translate-1/2 rounded-full; background: var(--sun); }
+.hero-cat svg { @apply relative z-10 block w-full overflow-visible; }
+.tabs { @apply flex flex-wrap gap-1 rounded-3xl bg-white p-2.5 text-navy shadow-md; }
+.tabs a { @apply flex min-h-11 items-center gap-2 rounded-2xl px-3.5 font-semibold hover:bg-surface hover:text-brand; }
+.tabs a[aria-current="page"] { @apply bg-brand text-white; }
+.tabs svg { @apply size-5 shrink-0; }
+.count { @apply rounded-full px-2 text-sm font-bold text-navy; background: #ffd95c; }
+.count:empty { @apply hidden; }
+
+.cat { @apply relative mx-auto -mb-7 w-52 cursor-pointer sm:w-64; }
+.cat::before { /* the sun, or the moon at night */
+  content: ''; @apply absolute top-1/2 left-1/2 -z-10 aspect-square w-[150%] -translate-1/2 rounded-full;
+  background: var(--sun);
+}
+.cat svg { @apply block w-full overflow-visible; }
+.cat-says { @apply relative mx-auto mb-3 w-fit rounded-2xl bg-white px-4 py-2 font-semibold text-navy; }
+.cat-says::after { content: ''; @apply absolute -bottom-1.5 left-1/2 size-4 -translate-x-1/2 rotate-45 rounded-xs bg-white; }
+/* Lies over the card's top edge, exactly where the cat is. */
+.cat-paws { @apply pointer-events-none absolute bottom-full left-1/2 -mb-7 block w-52 -translate-x-1/2 overflow-visible sm:w-64; }
+
+.cat-eyes { transform: translate(var(--look-x, 0), var(--look-y, 0)); }
+.cat-eye { transform-box: fill-box; transform-origin: center; }
+.landing[data-mood="password"] .cat-eye, .landing[data-mood="peek"] .cat-eye:first-child { transform: scaleY(0.15); }
+.landing[data-mood="password"] .cat-paw-left, .landing[data-mood="peek"] .cat-paw-left { transform: translate(27px, -50px); }
+.landing[data-mood="password"] .cat-paw-right { transform: translate(-27px, -50px); }
+
+.landing-card { @apply relative rounded-3xl bg-white p-5 pt-11 text-navy shadow-2xl sm:p-7 sm:pt-12; }
+.landing-card .field { @apply min-h-12 rounded-xl px-3.5 text-base; }
+.landing-card .btn-primary { @apply min-h-12 rounded-xl text-lg; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .verse { animation: verse-drift 16s ease-in-out infinite alternate; }
-  .verse-rays { animation: verse-turn 40s linear infinite; }
-  .verse-word { animation: verse-rise 500ms ease-out backwards; }
+  .cat-eyes { transition: transform 120ms ease-out; }
+  .cat-eye { transition: transform 150ms; animation: cat-blink 5s infinite; }
+  .landing:is([data-mood="password"], [data-mood="peek"]) .cat-eye { animation: none; }
+  .cat-paw-left, .cat-paw-right { transition: transform 350ms cubic-bezier(0.3, 1.5, 0.6, 1); }
+  :is(.landing[data-mood="poke"], .hero[data-mood="cheer"]) .cat-head { animation: cat-hop 500ms ease-out; }
+  .landing[data-mood="oops"] .cat-head { animation: cat-shake 500ms ease-in-out; }
+  .landing-cloud { animation: cloud-drift 24s ease-in-out infinite alternate; }
+  .page > * { animation: rise 400ms ease-out backwards; }
+  .page > :nth-child(2) { animation-delay: 60ms; }
+  .page > :nth-child(3) { animation-delay: 120ms; }
+  .page > :nth-child(n + 4) { animation-delay: 180ms; }
+  .dialog[open] { animation: dialog-pop 220ms ease-out; }
+  :is(.btn, .btn-primary):active { transform: scale(0.96); }
+  .landing-cloud:nth-of-type(even) { animation-direction: alternate-reverse; }
 }
-@keyframes verse-drift { to { background-position: 100% 0; } }
-@keyframes verse-turn { to { transform: rotate(360deg); } }
-@keyframes verse-rise { from { opacity: 0; transform: translateY(0.5em); } }
+@keyframes cat-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.1); } }
+@keyframes dialog-pop { from { opacity: 0; transform: scale(0.94) translateY(12px); } }
+@keyframes cat-hop { 40% { transform: translateY(-26px); } 75% { transform: translateY(4px); } }
+@keyframes cat-shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+@keyframes cloud-drift { from { transform: translateX(-30px); } to { transform: translateX(50px); } }
