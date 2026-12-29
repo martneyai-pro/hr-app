@@ -1,6 +1,7 @@
 import { createHero } from './hero.js';
 import { createLanding } from './landing.js';
 import { createLeave } from './leave.js';
+import { createLeaveHistory } from './leave-history.js';
 import { createPayroll } from './payroll.js';
 import { tableView } from './table.js';
 
@@ -90,6 +91,7 @@ function tile(label, value, tone) {
 // On phones a table row becomes a card, and each cell shows its column name (see .stack in styles.css).
 const labelCells = new MutationObserver((changes) => {
   for (const row of changes.flatMap((change) => [...change.addedNodes])) {
+    if (!row.isConnected) continue; // already replaced by a newer render
     const columns = [...row.closest('table').tHead.rows[0].cells].filter((th) => !th.hidden);
     [...row.cells].forEach((cell, i) => { cell.dataset.label = (columns[i].querySelector('button') ?? columns[i]).firstChild.textContent; });
   }
@@ -116,12 +118,13 @@ function showSignIn() {
   hero.clear();
   $('account').hidden = $('content').hidden = $('profile').hidden = true;
   $('nav').hidden = $('details').hidden = $('requests').hidden = true;
-  $('payroll').hidden = $('payslip').hidden = $('leave').hidden = true;
+  $('payroll').hidden = $('payslip').hidden = $('leave').hidden = $('leave-history').hidden = $('leave-view').hidden = true;
   for (const id of ['profile-details', 'profile-personal', 'profile-schedules', 'profile-rows', 'details-facts', 'details-pending-changes', 'request-list']) {
     $(id).replaceChildren();
   }
   payroll.clear();
   leave.clear();
+  leaveHistory.clear();
   $('details-form').reset();
   $('app-header').hidden = $('app').hidden = true;
   $('sign-in').hidden = false;
@@ -151,16 +154,18 @@ async function start() {
   await route();
 }
 // The address picks the page: #employee-5 is that employee's page, #payslip-5 is one
-// payslip, #details, #leave, #requests and #payroll are their own pages, and anything else is the daily one.
+// payslip, #leave-5 one approved leave, #details, #leave, #leave-history, #requests and #payroll are their own pages, and anything else is the daily one.
 async function route() {
   const { hash } = location;
   const id = /^#employee-(\d+)$/.exec(hash)?.[1];
   const slip = user.role === 'hr' && /^#payslip-(\d+)$/.exec(hash)?.[1];
+  const leaveId = /^#leave-(\d+)$/.exec(hash)?.[1];
   const page = id ? 'profile' : slip ? 'payslip' : hash === '#details' && user.employeeId ? 'details'
-    : hash === '#leave' ? 'leave' : hash === '#requests' && user.role === 'hr' ? 'requests'
+    : leaveId ? 'leave-view' : hash === '#leave-history' ? 'leave-history' : hash === '#leave' ? 'leave' : hash === '#requests' && user.role === 'hr' ? 'requests'
       : hash === '#payroll' && user.role === 'hr' ? 'payroll' : 'content';
   const loaders = {
     profile: () => loadProfile(id), details: loadDetails, leave: () => leave.load(), requests: loadRequests,
+    'leave-history': () => leaveHistory.load(), 'leave-view': () => leaveHistory.loadLeave(leaveId),
     payroll: () => payroll.load(), payslip: () => payroll.loadPayslip(slip), content: () => load(current?.date),
   };
   try {
@@ -180,7 +185,7 @@ async function route() {
   introduce(page);
   scrollTo(0, 0);
   for (const link of $('nav').children) {
-    if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
+    if (link.dataset.page === (page.startsWith('leave-') ? 'leave' : page)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
 }
@@ -193,6 +198,8 @@ function introduce(page) {
     profile: ['Employee page', 'Schedule, personal details and attendance.', 'Nice to see you!'],
     details: ['My details', 'Your contact information and your pay.', 'All about you!'],
     leave: ['Leave', 'Ask for time off and see where each request stands.', isHr ? waiting($('leave-pending').children.length) : 'Time to recharge?'],
+    'leave-history': ['Leave history', isHr ? 'Every approved leave, newest first.' : 'Your approved leave, newest first.', 'Rest is important!'],
+    'leave-view': ['Approved leave', 'The dates, the reason and when it was approved.', 'Enjoy the break!'],
     requests: ['Change requests', 'Approve or decline the changes employees asked for.', waiting($('request-list').children.length)],
     payroll: ['Payroll', 'Salaries and payslips, month by month.', 'Payday is a good day!'],
     payslip: ['Payslip', 'Ready to print or save as PDF.', 'Looks good to me!'],
@@ -300,6 +307,7 @@ const landing = createLanding($);
 const hero = createHero($);
 const payroll = createPayroll({ $, api, attempt, button, el, formatDay, person, primary, startLoad, tile });
 const leave = createLeave({ $, api, attempt, button, el, formatDay, getUser: () => user, person, primary, showCount: showLeaveCount, startLoad });
+const leaveHistory = createLeaveHistory({ $, api, button, el, fact, formatDay, getUser: () => user, person, startLoad, tile });
 function changeMonth(step) {
   const d = new Date(`${profile.month}-01T00:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() + step);

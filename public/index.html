@@ -288,13 +288,45 @@
     <section class="card">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div class="titled"><svg class="chip" data-tone="total" aria-hidden="true"><use href="#i-month"/></svg><h2 id="leave-year" aria-live="polite"></h2></div>
-        <div class="flex gap-2"><button type="button" id="leave-prev" class="btn">Previous year</button><button type="button" id="leave-next" class="btn">Next year</button></div>
+        <div class="flex flex-wrap gap-2"><a href="#leave-history" class="btn-primary">Approved leave history</a><button type="button" id="leave-prev" class="btn">Previous year</button><button type="button" id="leave-next" class="btn">Next year</button></div>
       </div>
       <div class="overflow-x-auto"><table class="stack w-full text-left whitespace-nowrap">
         <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2"><th id="leave-name-column">Employee</th><th>Type</th><th>Dates</th><th>Working days</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody id="leave-rows" class="divide-y divide-line border-b border-line"></tbody>
       </table></div>
       <p id="leave-empty" class="empty mt-3" hidden>No decided leave this year.</p>
+    </section>
+  </div>
+  <div id="leave-history" class="page" hidden>
+    <div><a href="#leave" class="btn">&larr; Back to leave</a></div>
+    <dl id="history-summary" class="grid grid-cols-2 gap-3 *:last:col-span-2 sm:grid-cols-3 sm:*:last:col-span-1"></dl>
+    <section class="card">
+      <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div class="titled"><svg class="chip" data-tone="leave" aria-hidden="true"><use href="#i-leave"/></svg><h2>Approved leave</h2></div>
+        <div class="flex flex-wrap items-end gap-3">
+          <label id="history-search-label" class="grid gap-1 text-sm text-muted" hidden>Employee <input type="search" id="history-search" placeholder="Search by name" class="field text-base"></label>
+          <label class="grid gap-1 text-sm text-muted">Type <select id="history-type" class="field text-base"></select></label>
+          <label class="grid gap-1 text-sm text-muted">Year <select id="history-year" class="field text-base"></select></label>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="stack w-full text-left whitespace-nowrap">
+        <thead class="text-sm text-muted"><tr class="border-b border-line *:px-2.5 *:py-2"><th id="history-name-column">Employee</th><th>Type</th><th>Dates</th><th>Working days</th><th>Status</th><th>Approved</th><th>Actions</th></tr></thead>
+        <tbody id="history-rows" class="divide-y divide-line border-b border-line"></tbody>
+      </table></div>
+      <p id="history-empty" role="status" class="empty mt-3" hidden></p>
+    </section>
+  </div>
+  <div id="leave-view" class="page mx-auto max-w-2xl" hidden>
+    <div><a href="#leave-history" class="btn">&larr; Back to leave history</a></div>
+    <section class="card grid gap-5 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="titled"><svg class="chip" data-tone="leave" aria-hidden="true"><use href="#i-leave"/></svg><h2 id="leave-view-title"></h2></div>
+        <div id="leave-view-phase"></div>
+      </div>
+      <div id="leave-view-person"></div>
+      <dl id="leave-view-facts" class="grid gap-4 sm:grid-cols-2"></dl>
+      <div><h3 class="mb-1 text-sm text-muted">Reason</h3><p id="leave-view-reason" class="note whitespace-pre-wrap wrap-anywhere"></p></div>
+      <div><h3 class="mb-2 text-sm text-muted">Days marked as leave</h3><ul id="leave-view-days" class="flex flex-wrap gap-2"></ul></div>
     </section>
   </div>
   <div id="requests" class="page" hidden>

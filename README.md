@@ -59,6 +59,10 @@ already recorded as present or late stops the approval, so correct that day or d
 Employees can cancel a request while it waits. Only HR/Admin can cancel approved leave, which puts
 attendance back as it was. Nobody decides their own request, unless they are the only HR/Admin.
 
+**Approved leave history** on that page lists approved leave from every year, with filters for employee,
+type and year. **View** opens one leave with its reason, its days and when it was approved. HR/Admin sees
+everyone's and who approved it; employees see only their own. Cancelled leave is not in the history.
+
 There are no half days, leave balances or pay deductions, unpaid leave included. The types are
 listed at the top of `src/leave.js`.
 

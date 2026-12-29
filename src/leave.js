@@ -87,6 +87,28 @@ export function addLeaveRoutes(app, db, { hr, employee, HttpError, parseDate, sc
     res.json({ days: workingDays(id, from, to).length });
   });
 
+  // Approved leave of every year, newest first, with the working days each one was given. Employees get only their own.
+  const approved = (user, id = null) => {
+    const isHr = user.role === 'hr';
+    const days = db.prepare('SELECT date FROM leave_days WHERE request_id = ? ORDER BY date');
+    return db.prepare(`
+      SELECT r.id, r.employee_id AS employeeId, e.name, e.department, e.position, r.type, r.from_date AS "from",
+             r.to_date AS "to", r.reason, r.created_at AS createdAt, r.decided_at AS decidedAt, r.decided_by AS decidedBy
+      FROM leave_requests r JOIN employees e ON e.id = r.employee_id
+      WHERE r.status = 'approved' AND (? OR r.employee_id = ?) AND (? IS NULL OR r.id = ?)
+      ORDER BY r.from_date DESC, r.id DESC`).all(Number(isHr), user.employeeId ?? null, id, id)
+      .map(({ decidedBy, ...r }) => ({ ...r, ...(isHr && { decidedBy }), dates: days.all(r.id).map((d) => d.date) }));
+  };
+  app.get('/api/leave/history', (req, res) => {
+    res.json({ today: today(), types: LEAVE_TYPES, leaves: approved(req.user) });
+  });
+  app.get('/api/leave/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const [leave] = Number.isInteger(id) ? approved(req.user, id) : [];
+    if (!leave) throw new HttpError(404, 'Approved leave not found');
+    res.json({ today: today(), ...leave });
+  });
+
   app.post('/api/leave', (req, res) => {
     const { id, active } = target(req, req.body.employeeId);
     if (!active) throw new HttpError(409, 'Employee is inactive');

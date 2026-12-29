@@ -116,6 +116,30 @@ test('HR/Admin files for others but decides their own only when alone', async ()
   assert.equal((await decide(id, true, cara)).status, 204);
 });
 
+test('history holds approved leave only, and employees see just their own', async () => {
+  const { id } = (await ask(ana)).body;
+  const other = (await ask(ben, { from: '2027-02-01', to: '2027-02-01' })).body.id;
+  const history = async (as) => (await call('GET', '/leave/history', undefined, as)).body.leaves;
+  const view = (leaveId, as) => call('GET', `/leave/${leaveId}`, undefined, as);
+  assert.deepEqual(await history(), []);
+  assert.equal((await view(id)).status, 404); // still waiting
+  await decide(id, true);
+  await decide(other, true);
+  assert.deepEqual((await history()).map((r) => r.id), [other, id]); // newest first, any year
+  const [mine, ...rest] = await history(ana);
+  assert.deepEqual([mine.id, rest.length, 'decidedBy' in mine], [id, 0, false]);
+  const { body } = await view(id);
+  assert.deepEqual([body.name, body.reason, body.decidedBy, body.today], ['ana', 'Trip', 'boss@example.com', '2026-03-02']);
+  assert.deepEqual(body.dates, ['2026-03-05', '2026-03-06', '2026-03-09']);
+  assert.ok(body.decidedAt);
+  assert.equal('decidedBy' in (await view(id, ana)).body, false);
+  assert.equal((await view(id, ben)).status, 404);
+  assert.equal((await view('x')).status, 404);
+  assert.equal((await call('GET', '/leave/history', undefined, { cookie: '' })).status, 401);
+  await cancel(id);
+  assert.deepEqual([(await history(ana)).length, (await view(id)).status], [0, 404]);
+});
+
 test('overlapping and invalid requests are rejected', async () => {
   await ask(ana);
   assert.equal((await ask(ana, { from: '2026-03-09', to: '2026-03-10' })).status, 409);

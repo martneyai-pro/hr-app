@@ -85,8 +85,10 @@ export function createLeave({ $, api, attempt, button, el, formatDay, getUser, p
         el('td', { className: 'min-w-32 whitespace-normal wrap-anywhere' },
           el('span', { className: `badge ${colors}`, textContent: label }),
           el('div', { className: 'text-sm text-muted', textContent: [r.decision, by].filter(Boolean).join('. ') })),
-        el('td', {}, ...(r.canCancel ? [button('Cancel leave', () =>
-          confirm(`Cancel this leave for ${r.name}? Its days are also removed from attendance.`) && act(`/leave/${r.id}/cancel`))] : [])));
+        el('td', {}, el('div', { className: 'actions' },
+          ...(r.status === 'approved' ? [button('View', () => { location.hash = `leave-${r.id}`; })] : []),
+          ...(r.canCancel ? [button('Cancel leave', () =>
+          confirm(`Cancel this leave for ${r.name}? Its days are also removed from attendance.`) && act(`/leave/${r.id}/cancel`))] : []))));
     }));
   }
 
