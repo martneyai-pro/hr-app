@@ -100,6 +100,9 @@ The page uses Tailwind CSS. Brand colors and shared styles are in `src/styles.cs
 `npm start` builds them into `public/tailwind.css`, which git ignores. While editing
 the page, keep `npm run dev:css` running to rebuild on every change.
 
+The page adds a version to the address of each script and stylesheet (`src/page.js`), so browsers load
+a changed file at once, even when the web host lets them keep files for days.
+
 ## Settings (environment variables)
 
 | Name | Default | Meaning |

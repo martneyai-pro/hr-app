@@ -2,6 +2,7 @@ import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { createLimiter, createSessions, hashPassword, sameSecret, verifyPassword } from './auth.js';
 import { addLeaveRoutes } from './leave.js';
+import { renderPage } from './page.js';
 import { addPayrollRoutes } from './payroll.js';
 import { addScheduleRoutes, createSchedules } from './schedule.js';
 
@@ -96,7 +97,9 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy); // so req.ip is the visitor, not the proxy
   app.use(express.json({ limit: '50kb' }));
-  app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+  const folder = new URL('../public/', import.meta.url);
+  app.get(['/', '/index.html'], (_req, res) => { res.set('Cache-Control', 'no-cache').type('html').send(renderPage(folder)); });
+  app.use(express.static(fileURLToPath(folder)));
   app.use((req, _res, next) => { req.body ??= {}; next(); });
 
   const employee = (id) => {
