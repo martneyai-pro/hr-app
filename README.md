@@ -43,6 +43,10 @@ end and break. A check-in after the start is late; on other days of the week it
 never is. A schedule applies from its date until the next one, so a shift change does not affect
 earlier days. Employees without a schedule use `LATE_AFTER` and `WORK_HOURS`, every day.
 
+An end before the start is on the next day, so 17:00 to 01:00 is a night shift, up to 16 hours long.
+It counts for the day it starts. After midnight, **Check out** closes last night's shift until 4 hours
+after its end; after that, HR/Admin fills in the check-out with **Edit** on the day the shift started.
+
 When HR/Admin edits a day's check-in time, the status changes to late or present to match the
 schedule. To excuse a late day, set the status back to present before saving.
 

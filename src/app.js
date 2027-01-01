@@ -326,6 +326,8 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
       summary[row.status ?? 'unrecorded']++;
       // A check-in after this is late; null on a rest day, when none is.
       row.start = schedules.isWorkday(row.employeeId, date) ? schedules.forDate(row.employeeId, date).start : null;
+      // The check-in time of last night's shift while it still needs a check-out.
+      row.openShift = (date === today && !row.status && schedules.openShift(row.employeeId, date, localTime(now()))?.checkIn) || null;
     }
     const info = db.prepare('SELECT id, title, body FROM daily_info WHERE date = ? ORDER BY id').all(date);
     const monthly = db.prepare('SELECT id, month, title, body FROM monthly_info WHERE month = ? ORDER BY id').all(date.slice(0, 7));
@@ -400,6 +402,7 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
     const date = localDate(d);
     const at = localTime(d);
     if (record(e.id, date)) throw new HttpError(409, 'Attendance is already recorded for today');
+    if (schedules.openShift(e.id, date, at)) throw new HttpError(409, 'Check out of last night\'s shift first');
     db.prepare('INSERT INTO attendance (employee_id, date, status, check_in) VALUES (?, ?, ?, ?)')
       .run(e.id, date, schedules.lateMinutes(e.id, date, at) ? 'late' : 'present', at);
     res.status(201).json(record(e.id, date));
@@ -409,9 +412,14 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
     const d = now();
     const date = localDate(d);
     const r = record(e.id, date);
+    const at = localTime(d);
+    const open = !r && schedules.openShift(e.id, date, at);
+    if (open) {
+      db.prepare('UPDATE attendance SET check_out = ? WHERE id = ?').run(at, open.id);
+      return res.json(record(e.id, open.date));
+    }
     if (!r?.check_in) throw new HttpError(409, 'Employee has not checked in today');
     if (r.check_out) throw new HttpError(409, 'Employee has already checked out');
-    const at = localTime(d);
     if (at < r.check_in) throw new HttpError(409, 'Check-out cannot be before check-in');
     db.prepare('UPDATE attendance SET check_out = ? WHERE id = ?').run(at, r.id);
     res.json(record(e.id, date));
@@ -428,7 +436,7 @@ export function createApp(db, { lateAfter = '09:00', workDays = 22, workHours = 
       throw new HttpError(400, `Times cannot be set when status is ${status}`);
     }
     if (checkOut && !checkIn) throw new HttpError(400, 'Check-out needs a check-in');
-    if (checkOut && checkOut < checkIn) throw new HttpError(400, 'Check-out cannot be before check-in');
+    if (checkOut && checkOut < checkIn && !schedules.forDate(e.id, date).overnight) throw new HttpError(400, 'Check-out cannot be before check-in');
     db.prepare(`INSERT INTO attendance (employee_id, date, status, check_in, check_out, note)
       VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (employee_id, date) DO UPDATE SET status = excluded.status,

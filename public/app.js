@@ -284,7 +284,7 @@ function scheduleLines(s) {
   const lines = new Map();
   for (const digit of WEEK.filter((d) => s.days.includes(d))) {
     const { start, end, breakMinutes } = s.hours[digit] ?? s;
-    const times = `${start}\u2013${end}, ${breakMinutes ? `${breakMinutes} min` : 'no'} break`;
+    const times = `${start}\u2013${end}${end < start ? ' (next day)' : ''}, ${breakMinutes ? `${breakMinutes} min` : 'no'} break`;
     lines.set(times, [...(lines.get(times) ?? []), dayName(digit)]);
   }
   return [...lines].map(([times, days]) => `${days.join(' ')}: ${times}`);
@@ -314,7 +314,7 @@ function renderSchedules() {
 }
 $('schedule-set').onclick = () => {
   const { employee, schedules, defaultStart, today } = profile;
-  const s = schedules.find((row) => row.from <= today) ?? { start: defaultStart, end: '', breakMinutes: 60, days: '12345', hours: {} };
+  const s = schedules.find((row) => row.from <= today) ?? { start: defaultStart, end: '', breakMinutes: 0, days: '12345', hours: {} };
   const { elements } = $('schedule-form');
   $('schedule-form').reset();
   $('schedule-name').textContent = `Work schedule, ${employee.name}`;
@@ -494,8 +494,8 @@ function renderTable() {
   $('rows').replaceChildren(...view.rows.map((r) => {
     const actions = el('div', { className: 'actions' });
     const employeeId = r.employeeId;
-    if (date === today && !r.status) actions.append(primary('Check in', () => act('POST', '/attendance/check-in', { employeeId })));
-    if (date === today && r.checkIn && !r.checkOut) actions.append(button('Check out', () => act('POST', '/attendance/check-out', { employeeId })));
+    if (date === today && !r.status && !r.openShift) actions.append(primary('Check in', () => act('POST', '/attendance/check-in', { employeeId })));
+    if (date === today && (r.openShift || (r.checkIn && !r.checkOut))) actions.append(button('Check out', () => act('POST', '/attendance/check-out', { employeeId })));
     if (isHr) actions.append(button('Edit', () => openEdit(r)), button('Login', () => openLogin(r)));
     const status = r.status ?? 'unrecorded';
     return el('tr', { className: '*:px-2.5 *:py-2' },
@@ -519,7 +519,10 @@ function renderMyDay() {
   });
   let [title, about, says, action] = ['', '', 'Hello there!'];
   if (!row) says = 'Hello there!';
-  else if (!row.status) {
+  else if (row.openShift) {
+    [title, about, says] = ['You’re on last night’s shift', `Since ${row.openShift}. Check out when you finish.`, 'Almost done!'];
+    action = primary('Check out', step('check-out', 'Nice work tonight!'));
+  } else if (!row.status) {
     [title, about, says] = ['Ready to start?', 'You have not checked in yet today.', 'Ready when you are!'];
     action = primary('Check in', step('check-in', 'Yay, you’re in!'));
   } else if (row.checkIn && !row.checkOut) {

@@ -1,4 +1,8 @@
 const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+// An end before the start is on the next day, so 17:00 to 01:00 is 8 hours.
+const shiftMinutes = (start, end) => (toMinutes(end) - toMinutes(start) + 1440) % 1440;
+const LONGEST_OVERNIGHT = 16 * 60; // longer is more likely 05:00 typed for 5 PM
+const LATE_CHECK_OUT = 4 * 60; // how long after an overnight shift ends it can still be checked out
 const weekday = (date) => String(new Date(`${date}T00:00:00Z`).getUTCDay()); // 0 is Sunday
 
 /**
@@ -7,7 +11,7 @@ const weekday = (date) => String(new Date(`${date}T00:00:00Z`).getUTCDay()); // 
  * `hours` holds the weekdays whose start, end or break differ from the schedule's own.
  */
 export function createSchedules(db, { lateAfter, workHours }) {
-  const fallback = { start: lateAfter, days: '0123456', dayMinutes: workHours * 60 };
+  const fallback = { start: lateAfter, days: '0123456', dayMinutes: workHours * 60, overnight: false };
   const list = (employeeId) => db.prepare(`
     SELECT from_date AS "from", start_time AS start, end_time AS "end", break_minutes AS breakMinutes, days, hours
     FROM schedules WHERE employee_id = ? ORDER BY from_date DESC`).all(employeeId)
@@ -16,7 +20,7 @@ export function createSchedules(db, { lateAfter, workHours }) {
     const s = list(employeeId).find((row) => row.from <= date);
     if (!s) return fallback;
     const { start, end, breakMinutes } = s.hours[weekday(date)] ?? s;
-    return { start, days: s.days, dayMinutes: toMinutes(end) - toMinutes(start) - breakMinutes };
+    return { start, end, days: s.days, dayMinutes: shiftMinutes(start, end) - breakMinutes, overnight: end < start };
   };
   /** Minutes after the scheduled start; 0 when on time, without a check-in, or on a rest day. */
   const lateMinutes = (employeeId, date, checkIn) => {
@@ -24,7 +28,18 @@ export function createSchedules(db, { lateAfter, workHours }) {
     return checkIn && days.includes(weekday(date)) ? Math.max(0, toMinutes(checkIn) - toMinutes(start)) : 0;
   };
   const isWorkday = (employeeId, date) => forDate(employeeId, date).days.includes(weekday(date));
-  return { fallback, forDate, isWorkday, lateMinutes, list };
+  /** The day before's overnight shift, if it is still waiting for a check-out at this date and time. */
+  const openShift = (employeeId, date, at) => {
+    const before = new Date(`${date}T00:00:00Z`);
+    before.setUTCDate(before.getUTCDate() - 1);
+    const row = db.prepare(`SELECT id, date, check_in AS checkIn FROM attendance
+      WHERE employee_id = ? AND date = ? AND check_in IS NOT NULL AND check_out IS NULL`)
+      .get(employeeId, before.toISOString().slice(0, 10));
+    if (!row) return null;
+    const { overnight, end } = forDate(employeeId, row.date);
+    return overnight && toMinutes(at) <= toMinutes(end) + LATE_CHECK_OUT ? row : null;
+  };
+  return { fallback, forDate, isWorkday, lateMinutes, list, openShift };
 }
 
 /** Lets HR/Admin set and remove schedules. */
@@ -35,8 +50,12 @@ export function addScheduleRoutes(app, db, schedules, { hr, employee, HttpError,
     if (!start || !end) throw new HttpError(400, 'Start and end times are required');
     const { breakMinutes } = body;
     if (!Number.isInteger(breakMinutes) || breakMinutes < 0) throw new HttpError(400, 'Break must be a whole number of minutes');
-    if (toMinutes(end) - toMinutes(start) <= breakMinutes) {
-      throw new HttpError(400, 'End must be after start, with time left after the break');
+    const length = shiftMinutes(start, end);
+    if (end < start && length > LONGEST_OVERNIGHT) {
+      throw new HttpError(400, 'That shift is longer than 16 hours. Check AM and PM.');
+    }
+    if (length <= breakMinutes) {
+      throw new HttpError(400, 'End must be different from start, with time left after the break');
     }
     return { start, end, breakMinutes };
   };

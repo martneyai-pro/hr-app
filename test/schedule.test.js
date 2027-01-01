@@ -114,6 +114,34 @@ test('each working day can have its own hours', async () => {
   assert.equal((await page()).attendance.find((r) => r.date === '2026-03-06').lateMinutes, 120);
 });
 
+test('a night shift ends the next day', async () => {
+  const night = { start: '17:00', end: '01:00', breakMinutes: 0 };
+  assert.equal((await schedule(night)).status, 200);
+  assert.equal((await schedule({ start: '09:00', end: '05:00' })).status, 400); // 5 PM typed as 5 AM
+  const checkOut = async (when) => {
+    clock = new Date(when);
+    return call('POST', '/attendance/check-out', { employeeId: id });
+  };
+  const open = async () => (await call('GET', '/daily')).body.attendance[0].openShift;
+  assert.equal(await checkIn('2026-03-02T17:30:00'), 'late');
+  assert.equal(await open(), null);
+  clock = new Date('2026-03-03T01:05:00');
+  assert.equal(await open(), '17:30');
+  assert.equal((await call('POST', '/attendance/check-in', { employeeId: id })).status, 409);
+  const { status, body } = await checkOut('2026-03-03T01:05:00');
+  assert.deepEqual([status, body.date, body.check_out], [200, '2026-03-02', '01:05']);
+  assert.equal(await open(), null);
+  assert.equal((await checkOut('2026-03-03T01:06:00')).status, 409);
+  assert.equal(await checkIn('2026-03-03T17:00:00'), 'present');
+  // Forgotten: too late to check out, so the next shift can start and HR fills in the time.
+  assert.equal((await checkOut('2026-03-04T05:01:00')).status, 409);
+  assert.equal(await checkIn('2026-03-04T17:00:00'), 'present');
+  const fix = (date) => call('PUT', '/attendance', { employeeId: id, date, status: 'present', checkIn: '17:00', checkOut: '01:00' });
+  assert.equal((await fix('2026-03-03')).status, 200);
+  assert.equal((await fix('2026-02-27')).status, 400); // before the night schedule
+  assert.equal((await deduction())[0].amount, 6250); // 30 of 480 minutes
+});
+
 test('a database from before hours per day keeps its schedules', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hr-'));
   const path = join(dir, 'hr.db');

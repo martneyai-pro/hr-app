@@ -423,6 +423,7 @@
       <label class="grid gap-1">Unpaid break (minutes) <input name="breakMinutes" type="number" min="0" max="1439" step="1" required class="field"></label>
     </fieldset>
     <div id="schedule-hours" class="grid gap-3" hidden></div>
+    <p class="text-sm text-muted">For a night shift, an end before the start is on the next day, like 5:00 PM to 1:00 AM.</p>
     <label class="flex items-start gap-2"><input name="recheck" type="checkbox" class="mt-1"> <span>Also update days already recorded from that date<span class="block text-sm text-muted">Marks them late or present again using this schedule. Late days you excused will be late again.</span></span></label>
     <p class="text-sm text-muted">Payslips already created change only when you press Recalculate tardiness.</p>
     <p id="schedule-error" role="alert" class="alert" hidden></p>
