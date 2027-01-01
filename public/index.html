@@ -409,16 +409,20 @@
     <div class="flex gap-2"><button class="btn-primary">Save</button><button type="button" id="login-cancel" class="btn">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="schedule" class="dialog w-[min(480px,94vw)]">
+<dialog id="schedule" class="dialog w-[min(540px,94vw)]">
   <form id="schedule-form" class="grid gap-3">
     <h2 id="schedule-name" class="text-lg font-bold wrap-anywhere"></h2>
     <label class="grid gap-1">Applies from <input name="from" type="date" required class="field"></label>
-    <div class="grid grid-cols-2 gap-3">
-      <label class="grid gap-1">Start <input name="start" type="time" required class="field"></label>
-      <label class="grid gap-1">End <input name="end" type="time" required class="field"></label>
-    </div>
-    <label class="grid gap-1">Unpaid break (minutes) <input name="breakMinutes" type="number" min="0" max="1439" step="1" required class="field"></label>
     <fieldset><legend class="mb-1">Working days</legend><div id="schedule-days" class="flex flex-wrap gap-2"></div></fieldset>
+    <label class="flex items-start gap-2"><input name="perDay" type="checkbox" class="mt-1"> Different times per day</label>
+    <fieldset id="schedule-same" class="grid gap-3">
+      <div class="grid grid-cols-2 gap-3">
+        <label class="grid gap-1">Start <input name="start" type="time" required class="field"></label>
+        <label class="grid gap-1">End <input name="end" type="time" required class="field"></label>
+      </div>
+      <label class="grid gap-1">Unpaid break (minutes) <input name="breakMinutes" type="number" min="0" max="1439" step="1" required class="field"></label>
+    </fieldset>
+    <div id="schedule-hours" class="grid gap-3" hidden></div>
     <label class="flex items-start gap-2"><input name="recheck" type="checkbox" class="mt-1"> <span>Also update days already recorded from that date<span class="block text-sm text-muted">Marks them late or present again using this schedule. Late days you excused will be late again.</span></span></label>
     <p class="text-sm text-muted">Payslips already created change only when you press Recalculate tardiness.</p>
     <p id="schedule-error" role="alert" class="alert" hidden></p>

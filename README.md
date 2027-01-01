@@ -38,7 +38,8 @@ apart from the birthday list above.
 ## Work schedules
 
 On an employee's page, HR/Admin presses **Set schedule** to give them a start and end time, an
-unpaid break and working days. A check-in after the start is late; on other days of the week it
+unpaid break and working days. Tick **Different times per day** to give each working day its own start,
+end and break. A check-in after the start is late; on other days of the week it
 never is. A schedule applies from its date until the next one, so a shift change does not affect
 earlier days. Employees without a schedule use `LATE_AFTER` and `WORK_HOURS`, every day.
 

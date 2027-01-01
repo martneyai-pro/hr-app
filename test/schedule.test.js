@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { openDb } from '../src/db.js';
@@ -79,7 +82,7 @@ test('recorded days are updated only when asked, and only those the schedule cov
 test('a schedule can be replaced and removed', async () => {
   await schedule();
   await schedule({ start: '07:00', days: [6, 1, 1] });
-  assert.deepEqual((await page()).schedules, [{ from: '2026-03-01', start: '07:00', end: '17:00', breakMinutes: 60, days: '16' }]);
+  assert.deepEqual((await page()).schedules, [{ from: '2026-03-01', start: '07:00', end: '17:00', breakMinutes: 60, days: '16', hours: {} }]);
   assert.equal((await call('DELETE', `/employees/${id}/schedule/2026-03-01`)).status, 204);
   assert.equal((await call('DELETE', `/employees/${id}/schedule/2026-03-01`)).status, 404);
   assert.deepEqual((await page()).schedules, []);
@@ -87,10 +90,45 @@ test('a schedule can be replaced and removed', async () => {
 
 test('invalid schedules are rejected', async () => {
   for (const bad of [{ from: 'x' }, { start: '' }, { end: '25:00' }, { end: '08:00' }, { breakMinutes: 540 }, { breakMinutes: -1 },
-    { breakMinutes: '60' }, { days: [] }, { days: [7] }, { days: '12' }, { recheck: 'yes' }]) {
+    { breakMinutes: '60' }, { days: [] }, { days: [7] }, { days: '12' }, { recheck: 'yes' },
+    { hours: null }, { hours: { 6: { start: '08:00', end: '12:00', breakMinutes: 0 } } }, { hours: { 5: null } }, { hours: { 5: { start: '08:00' } } },
+    { hours: { 5: { start: '12:00', end: '08:00', breakMinutes: 0 } } }]) {
     assert.equal((await schedule(bad)).status, 400, JSON.stringify(bad));
   }
   assert.deepEqual((await page()).schedules, []);
+});
+
+test('each working day can have its own hours', async () => {
+  const friday = { start: '10:00', end: '14:00', breakMinutes: 0 };
+  const { body } = await schedule({ hours: { 1: { start: '08:00', end: '17:00', breakMinutes: 60 }, 5: friday } });
+  assert.deepEqual(body[0].hours, { 5: friday }); // Monday is the same as the rest
+  assert.equal(await checkIn('2026-03-05T09:00:00'), 'late'); // Thursday, 60 of 480 minutes
+  assert.equal(await checkIn('2026-03-06T10:00:00'), 'present');
+  await attend('2026-03-13', 'late', '10:30'); // Friday, 30 of 240
+  assert.equal(await checkIn('2026-03-07T12:00:00'), 'present'); // Saturday, a rest day
+  const start = async (date) => (await call('GET', `/daily?date=${date}`)).body.attendance[0].start;
+  assert.deepEqual([await start('2026-03-05'), await start('2026-03-06'), await start('2026-03-07')], ['08:00', '10:00', null]);
+  assert.equal((await deduction())[0].amount, 12500 + 12500);
+  await schedule({ recheck: true }); // the same hours every day again
+  assert.deepEqual((await page()).schedules[0].hours, {});
+  assert.equal((await page()).attendance.find((r) => r.date === '2026-03-06').lateMinutes, 120);
+});
+
+test('a database from before hours per day keeps its schedules', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hr-'));
+  const path = join(dir, 'hr.db');
+  try {
+    let old = openDb(path);
+    old.exec(`ALTER TABLE schedules DROP COLUMN hours;
+      INSERT INTO employees (id, name, email) VALUES (1, 'Ana', 'ana@example.com');
+      INSERT INTO schedules VALUES (1, '2026-03-01', '08:00', '17:00', 60, '12345');`);
+    old.close();
+    old = openDb(path);
+    assert.deepEqual({ ...old.prepare('SELECT start_time, days, hours FROM schedules').get() }, { start_time: '08:00', days: '12345', hours: '{}' });
+    old.close();
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test('the daily page gives the start time each day is judged by, or none on a rest day', async () => {

@@ -249,6 +249,46 @@ const WEEK = ['1', '2', '3', '4', '5', '6', '0']; // Monday first; 0 is Sunday
 const dayName = (digit) => formatDay(`2026-03-0${Number(digit) + 1}`, { weekday: 'short' });
 $('schedule-days').append(...WEEK.map((digit) => el('label', { className: 'day' },
   el('input', { type: 'checkbox', name: 'days', value: digit }), dayName(digit))));
+const HOURS = { start: 'Start', end: 'End', breakMinutes: 'Break (min)' };
+// One row of times per weekday, used when "Different times per day" is ticked.
+const hourRows = new Map(WEEK.map((digit) => {
+  const name = formatDay(`2026-03-0${Number(digit) + 1}`, { weekday: 'long' });
+  const inputs = Object.fromEntries(Object.keys(HOURS).map((key) => [key, el('input', {
+    className: 'field min-w-0 px-2', required: true, ariaLabel: `${name} ${HOURS[key]}`,
+    ...(key === 'breakMinutes' ? { type: 'number', min: '0', max: '1439', step: '1' } : { type: 'time' }) })]));
+  const row = el('fieldset', { className: 'hours-row' }, el('legend', { className: 'font-semibold', textContent: name }),
+    ...Object.entries(inputs).map(([key, input]) => el('label', { className: 'grid gap-1 text-sm text-muted' }, HOURS[key], input)));
+  return [digit, { row, inputs }];
+}));
+$('schedule-hours').append(...[...hourRows.values()].map(({ row }) => row));
+// A disabled fieldset is neither checked nor sent, so hidden times cannot block saving.
+function syncSchedule() {
+  const { perDay, days } = $('schedule-form').elements;
+  $('schedule-same').hidden = $('schedule-same').disabled = perDay.checked;
+  $('schedule-hours').hidden = !perDay.checked;
+  for (const box of days) {
+    const { row } = hourRows.get(box.value);
+    row.hidden = row.disabled = !(perDay.checked && box.checked);
+  }
+}
+const fillHours = (digit, hours) => { for (const key of Object.keys(HOURS)) hourRows.get(digit).inputs[key].value = hours[key]; };
+const readHours = (fields) => ({ start: fields.start.value, end: fields.end.value, breakMinutes: Number(fields.breakMinutes.value) });
+$('schedule-days').onchange = syncSchedule;
+$('schedule-form').elements.perDay.onchange = (e) => {
+  const { elements } = $('schedule-form');
+  if (e.target.checked) for (const digit of WEEK) fillHours(digit, { start: elements.start.value, end: elements.end.value, breakMinutes: elements.breakMinutes.value });
+  syncSchedule();
+};
+// Days with the same times share a line: "Mon Tue Wed 08:00–17:00, 60 min break".
+function scheduleLines(s) {
+  const lines = new Map();
+  for (const digit of WEEK.filter((d) => s.days.includes(d))) {
+    const { start, end, breakMinutes } = s.hours[digit] ?? s;
+    const times = `${start}\u2013${end}, ${breakMinutes ? `${breakMinutes} min` : 'no'} break`;
+    lines.set(times, [...(lines.get(times) ?? []), dayName(digit)]);
+  }
+  return [...lines].map(([times, days]) => `${days.join(' ')}: ${times}`);
+}
 
 function renderSchedules() {
   const { employee, schedules, defaultStart, today } = profile;
@@ -258,8 +298,7 @@ function renderSchedules() {
   $('profile-schedules').replaceChildren(...schedules.map((s) => {
     const from = formatDay(s.from, { day: 'numeric', month: 'short', year: 'numeric' });
     const row = el('li', { className: 'note flex flex-wrap items-center gap-x-3 gap-y-1' },
-      el('span', { className: s === now ? 'font-semibold' : 'text-muted',
-        textContent: `${s.start}\u2013${s.end}, ${s.breakMinutes} min break, ${WEEK.filter((d) => s.days.includes(d)).map(dayName).join(' ')}` }),
+      el('div', { className: s === now ? 'font-semibold' : 'text-muted' }, ...scheduleLines(s).map((line) => el('p', { textContent: line }))),
       el('span', { className: 'text-sm text-muted', textContent: `from ${from}${s === now ? ' (current)' : ''}` }));
     if (isHr) {
       row.append(button('Remove', () => confirm(`Remove the schedule from ${from}? Days it covered will use the one before it.`) && attempt(async () => {
@@ -275,7 +314,7 @@ function renderSchedules() {
 }
 $('schedule-set').onclick = () => {
   const { employee, schedules, defaultStart, today } = profile;
-  const s = schedules.find((row) => row.from <= today) ?? { start: defaultStart, end: '', breakMinutes: 60, days: '12345' };
+  const s = schedules.find((row) => row.from <= today) ?? { start: defaultStart, end: '', breakMinutes: 60, days: '12345', hours: {} };
   const { elements } = $('schedule-form');
   $('schedule-form').reset();
   $('schedule-name').textContent = `Work schedule, ${employee.name}`;
@@ -283,6 +322,9 @@ $('schedule-set').onclick = () => {
   elements.from.value = today;
   for (const key of ['start', 'end', 'breakMinutes']) elements[key].value = s[key];
   for (const box of elements.days) box.checked = s.days.includes(box.value);
+  elements.perDay.checked = Object.keys(s.hours).length > 0;
+  for (const digit of WEEK) fillHours(digit, s.hours[digit] ?? s);
+  syncSchedule();
   $('schedule').showModal();
 };
 $('schedule-cancel').onclick = () => $('schedule').close();
@@ -290,10 +332,13 @@ $('schedule-form').onsubmit = (e) => {
   e.preventDefault();
   const { elements } = e.target;
   attempt(async () => {
+    const days = [...elements.days].filter((box) => box.checked).map((box) => box.value);
+    const perDay = elements.perDay.checked && days.length > 0;
+    // With different times, the first working day's are sent as the usual ones.
     await api('PUT', `/employees/${profile.employee.id}/schedule`, {
-      from: elements.from.value, start: elements.start.value, end: elements.end.value,
-      breakMinutes: Number(elements.breakMinutes.value),
-      days: [...elements.days].filter((box) => box.checked).map((box) => Number(box.value)),
+      from: elements.from.value, ...readHours(perDay ? hourRows.get(days[0]).inputs : elements),
+      days: days.map(Number),
+      hours: perDay ? Object.fromEntries(days.map((digit) => [digit, readHours(hourRows.get(digit).inputs)])) : {},
       recheck: elements.recheck.checked,
     });
     $('schedule').close();

@@ -71,6 +71,7 @@ export function openDb(path) {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS one_pending_request ON detail_requests(employee_id) WHERE status = 'pending';
     -- Work schedules, each used from its date until the next one. days holds weekday digits, 0 is Sunday.
+    -- hours is JSON with the weekdays that differ: {"5": {"start", "end", "breakMinutes"}}.
     CREATE TABLE IF NOT EXISTS schedules (
       employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
       from_date TEXT NOT NULL,
@@ -78,6 +79,7 @@ export function openDb(path) {
       end_time TEXT NOT NULL,
       break_minutes INTEGER NOT NULL,
       days TEXT NOT NULL,
+      hours TEXT NOT NULL DEFAULT '{}',
       PRIMARY KEY (employee_id, from_date)
     );
     CREATE TABLE IF NOT EXISTS leave_requests (
@@ -128,6 +130,10 @@ export function openDb(path) {
   // Databases made before tardiness deductions lack this column.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('payslip_items') WHERE name = 'tardiness'").get()) {
     db.exec('ALTER TABLE payslip_items ADD COLUMN tardiness INTEGER NOT NULL DEFAULT 0');
+  }
+  // Databases made before each weekday could have its own hours lack this one.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('schedules') WHERE name = 'hours'").get()) {
+    db.exec("ALTER TABLE schedules ADD COLUMN hours TEXT NOT NULL DEFAULT '{}'");
   }
   return db;
 }
